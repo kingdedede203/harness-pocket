@@ -1,0 +1,37 @@
+<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="icon.png"><title>LearnHarness</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="app.css"></head><body><div id="root"></div>
+<button id="device" aria-label="Device settings and conversation sync">This iPad</button>
+<dialog id="preferences"><form id="config">
+<header><img src="icon.png" width="34" height="34" alt="">LearnHarness<button type="button" id="close" aria-label="Close">×</button></header>
+<h2>On this device</h2><p>Choose a tool-capable model. The tutor sends lesson context directly to this provider, even when your PC is off.</p>
+<label>Provider<select id="provider"><optgroup label="API keys"><option value="openai">OpenAI API</option><option value="anthropic">Anthropic API</option><option value="google">Google Gemini API</option><option value="xai">xAI API</option><option value="custom">OpenAI-compatible</option></optgroup><optgroup label="Subscriptions"><option value="chatgpt">ChatGPT</option><option value="github-copilot-subscription">GitHub Copilot</option><option value="xai-subscription">Grok</option></optgroup></select></label>
+<section id="planFields" hidden>
+<p id="planInfo" role="status"></p>
+<div class="actions"><button id="login" type="button">Sign in</button><button type="button" id="cancelLogin" hidden>Cancel</button><button type="button" id="refresh">Refresh</button><button type="button" id="unlink">Disconnect account</button></div>
+<div id="planChoices" hidden>
+<div class="roleChoice"><label>Strong · lessons<select id="planModel" aria-label="Strong model"></select></label>
+<label>Effort<select id="planModelEffort" aria-label="Strong effort"></select></label></div>
+<div class="roleChoice"><label>Cheap · graph & cards<select id="planCheap" aria-label="Cheap model"></select></label>
+<label>Effort<select id="planCheapEffort" aria-label="Cheap effort"></select></label></div>
+<div class="roleChoice"><label>Vision · images<select id="planVision" aria-label="Vision model"></select></label>
+<label>Effort<select id="planVisionEffort" aria-label="Vision effort"></select></label></div>
+</div>
+<p>Your plan limits apply. This connection never uses your API key. Review the provider’s sign-in screen before approving access.</p></section>
+<section id="apiFields"><label id="urlrow" hidden>Base URL, including /v1<input id="endpoint" type="url" placeholder="https://example.org/v1"></label>
+<label>Model ID<input required id="model" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Model name from your provider"></label>
+<label>API key<input type="password" id="key" autocomplete="off" placeholder="Enter your own key"></label>
+<details><summary>Optional model roles</summary>
+<label>Cheap · graph and flashcards<input id="apiCheap" placeholder="Use the main model" autocapitalize="off"></label>
+<label>Vision · lessons with images<input id="apiVision" placeholder="Use the main model" autocapitalize="off"></label></details>
+<p id="keynote"></p></section>
+<button class="primary" id="save">Save provider</button><button type="button" id="forget" style="margin-top:8px">Forget provider and key</button>
+<h3>Conversation sync</h3>
+<p id="syncinfo">Local only</p>
+<div class="actions"><button type="button" id="folder">Choose folder</button><button type="button" id="disconnect">Disconnect</button><button type="button" id="sync">Sync now</button></div>
+<p id="warning">Use a dedicated private folder. Conversation files include text and embedded images in readable form. Anyone with access can change your lessons.</p>
+<h3>Knowledge graph</h3><label class="graph-sync-option"><input type="checkbox" id="syncGraph"> Sync knowledge graph</label><p id="graphStatus">Extract concepts from the open lesson. The graph stays on this device.</p><button type="button" id="extract">Extract this lesson</button><button type="button" id="graphImport">Import desktop graph…</button><input hidden type="file" id="graphFile" accept=".json,application/json"><h3>Study tools</h3>
+<div class="actions"><button type="button" id="cards">Open flashcards</button><button type="button" id="plugins">Plugin settings</button></div>
+<p>Notes, drawings and flashcards stay on this device. Submitted sketches become part of the conversation.</p>
+<h3>Transcript</h3><button type="button" id="export">Export as Markdown</button><div id="retrybox"></div><p role="alert" id="notice"></p>
+</form></dialog><script src="app.js"></script></body></html>

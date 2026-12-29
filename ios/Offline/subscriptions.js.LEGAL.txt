@@ -1,0 +1,4 @@
+Bundled license information:
+
+standardwebhooks/dist/index.mjs:
+  /*! scure-base - MIT License (c) 2022 Paul Miller (paulmillr.com) */

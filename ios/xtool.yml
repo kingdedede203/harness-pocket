@@ -1,0 +1,5 @@
+version: 1
+bundleID: org.learnharness.personal.companion
+infoPath: iPad-Info.plist
+iconPath: Assets.xcassets/AppIcon.appiconset/Icon.png
+skipLSP: true

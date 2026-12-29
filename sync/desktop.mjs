@@ -1,0 +1,107 @@
+// Loaded inside the standalone server, so the final compare and atomic
+// rename run on the same event loop as LearnHarness's single writer.
+import {desktopGraph} from './desktop-graph.mjs'
+import fs from 'node:fs'
+import path from 'node:path'
+import {createHash} from 'node:crypto'
+import {filePattern,filename,portable,uid,edit,parseFile,merge} from './records.mjs'
+function atomic(file,value){
+  const tmp=file+'.'+uid()+'.tmp'
+  fs.writeFileSync(tmp,JSON.stringify(value),{mode:0o600,flag:'wx'})
+  fs.renameSync(tmp,file)
+}
+const read=file=>JSON.parse(fs.readFileSync(file,'utf8'))
+const hash=c=>createHash('sha256').update(JSON.stringify(c)).digest('hex')
+export function start(folder,data,interval=4500){
+  const dir=path.join(data,'chats'),cache=path.join(data,'companion-sync')
+  for(const p of [cache,dir])fs.mkdirSync(p,{recursive:true,mode:0o700})
+  // A disconnected drive must not prevent desktop startup.
+  const deviceFile=path.join(cache,'device.json')
+  if(!fs.existsSync(deviceFile))atomic(deviceFile,uid())
+  const device=read(deviceFile)
+  if(!/^[a-f0-9]{32}$/.test(device))throw Error('Invalid sync device ID')
+  const busy=new Set(),seen=new Map(),defer=new Map()
+  const bus=globalThis.__lhEventBus??=new Set()
+  const emit=(type,chatId)=>{for(const cb of [...bus])cb({type,chatId})}
+  const syncGraph=process.env.LH_SYNC_GRAPH==='1'?desktopGraph(folder,data,device,emit):null
+  function event({type,chatId,running}){
+    if(!chatId)return
+    if(type==='turn-started'||(type==='compaction-changed'&&running))busy.add(chatId)
+    if(type==='turn-settled'||(type==='compaction-changed'&&!running))busy.delete(chatId)
+    if(['record-changed','turn-settled','side-chats-changed'].includes(type))defer.set(chatId,Date.now()+750)
+  }
+  bus.add(event)
+  const file=id=>path.join(dir,id+'.json'),meta=id=>path.join(cache,id+'.json')
+  function present(id){
+    if(!fs.existsSync(file(id)))return
+    const raw=read(file(id)),chat=portable(raw)
+    if(!chat||chat.id!==id)return
+    const was=fs.existsSync(meta(id))?read(meta(id)):undefined
+    const frame=was&&was.hash===hash(chat)?{rev:was.rev,parents:was.parents,chat}:edit(chat,was)
+    return {raw,frame,changed:frame.rev!==was?.rev}
+  }
+  function mark(frame){
+    const {rev,parents,chat}=frame
+    atomic(meta(chat.id),{rev,parents,hash:hash(chat)})
+  }
+  function publish(frame){
+    atomic(path.join(folder,filename(device,frame.chat.id)),frame)
+    mark(frame)
+  }
+  function install(frame,raw={}){
+    const id=frame.chat.id
+    atomic(file(id),{...frame.chat,settings:raw.settings,extractions:raw.extractions})
+    mark(frame)
+    emit('chats-changed',id);emit('record-changed',id);emit('side-chats-changed',id)
+  }
+  const stamp=p=>{const s=fs.lstatSync(p);if(!s.isFile())throw Error('Expected regular file');return [s.mtimeMs,s.size,s.ino].join('/')}
+  function tick(){
+    if(!fs.existsSync(folder))return
+    const failures=[]
+    for(const name of fs.readdirSync(dir)){
+      if(!/^chat_[\w-]+\.json$/.test(name))continue
+      const id=name.slice(0,-5)
+      if(busy.has(id))continue
+      try {
+      const key=stamp(file(id))
+      if(seen.get(name)===key)continue
+      const x=present(id)
+      if(x?.changed)publish(x.frame)
+      seen.set(name,key)
+      } catch { failures.push(name) }
+    }
+    const names=fs.readdirSync(folder)
+    for(const name of names){
+      const match=filePattern.exec(name)
+      if(!match||match[1]===device)continue
+      const id=match[2],p=path.join(folder,name)
+      if(busy.has(id)||defer.get(id)>Date.now())continue
+      try {
+      const key=stamp(p)
+      if(seen.get(name)===key)continue
+      const remote=parseFile(name,fs.readFileSync(p,'utf8'))
+      const local=present(id)
+      // A locally deleted chat or an incompatible session is never restored
+      // or overwritten by background sync.
+      if(!local&&(fs.existsSync(meta(id))||fs.existsSync(file(id))))continue
+      const {head,fork}=merge(local?.frame,remote)
+      if(fork&&!fs.existsSync(file(fork.chat.id))){publish(fork);install(fork)}
+      if(head!==local?.frame){
+        if(head!==remote)publish(head)
+        install(head,local?.raw)
+      }
+      seen.set(name,key)
+      } catch { failures.push(name) }
+    }
+    if(syncGraph)try{failures.push(...syncGraph(names))}catch(error){console.warn('Graph sync paused:',error.message)}
+    if(failures.length)console.warn('Sync will retry unreadable records:',failures.join(', '))
+    return failures
+  }
+  const run=()=>{try{tick()}catch(e){console.error('Conversation sync paused:',e.message)}}
+  const timer=setInterval(run,interval);timer.unref()
+  return {tick,stop(){clearInterval(timer);bus.delete(event)}}
+}
+if(process.env.LH_SYNC_DIR&&process.env.LH_DATA_DIR&&process.argv[1]?.endsWith('server.js')){
+  start(process.env.LH_SYNC_DIR,process.env.LH_DATA_DIR)
+  console.log('Conversation folder sync enabled')
+}

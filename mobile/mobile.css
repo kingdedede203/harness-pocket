@@ -1,0 +1,86 @@
+@font-face{font-family:LHMono;src:url(fonts/mono.woff2);font-weight:100 800}
+@font-face{font-family:LHProse;src:url(fonts/prose.woff2);font-weight:200 900}
+:root{--font-jetbrains:LHMono,monospace;--font-sans3:LHProse,sans-serif}
+#root{display:contents}
+#device{position:fixed;left:8.8rem;bottom:12px;font:12px LHMono,monospace;background:var(--background);border:1px solid var(--border);color:var(--muted-foreground);border-radius:18px;padding:6px 10px;max-width:125px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor:pointer;z-index:45}
+body:has([data-lh-panel=sidebar][aria-hidden=true]) #device{left:3px;bottom:50%;writing-mode:vertical-rl;font-size:10px;padding:6px 2px}
+#preferences{border:1px solid var(--border);border-radius:20px;margin:auto;width:min(92%,490px);max-height:92dvh;padding:24px 28px;background:var(--background,#161616);color:var(--foreground,#eee);font:16px/1.3 LHProse,system-ui;overflow:auto}
+#preferences::backdrop{background:#080808aa;backdrop-filter:blur(6px)}
+#preferences header,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#preferences header,#preferences label{font:13px LHMono,monospace}
+#preferences #close{margin-left:auto;font-size:22px;padding:0 10px}
+#preferences h2{font:30px Georgia,serif;letter-spacing:-1px;margin:20px 0 10px}
+#preferences h3{border-top:1px solid var(--border);padding-top:18px;margin-top:18px;font-weight:600;font-size:19px}
+#preferences p{color:var(--muted-foreground);margin:8px 0 14px}
+#preferences input,#preferences select,#preferences button{background:var(--accent);font:16px LHProse,sans-serif;padding:10px 12px;border-radius:9px;border:1px solid var(--border)}
+#preferences input,#preferences select{display:block;width:100%;margin:5px 0 12px}
+#preferences button{cursor:pointer}
+#preferences .primary{background:var(--foreground);color:var(--background);width:100%}
+#preferences #notice{color:#d08d56;white-space:pre-wrap;overflow-wrap:anywhere}
+#preferences #warning{font-size:14px}
+#preferences:has(#provider option:checked[value=custom]) #urlrow{display:block}
+#preferences #retrybox button{display:block;margin:10px 0;width:100%}
+#preferences :focus-visible{outline:2px solid var(--foreground)}
+@media(pointer:coarse){[contenteditable=true],textarea{font-size:max(16px,1em)}}
+dialog.sketch{margin:auto;padding:12px;background:#ececf0;color:#202127;border:0;border-radius:14px;max-width:96vw;max-height:95dvh}
+.sketch::backdrop{background:#111b}
+.sketch>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.sketch button{border-radius:8px;padding:10px;min-width:42px;height:44px;font:16px LHProse,system-ui;cursor:pointer}
+.sketch button:disabled{opacity:.4}
+.sketch button span{display:block;width:20px;height:20px;border-radius:50%}
+.sketch button[aria-pressed=true]{background:white;box-shadow:0 0 0 1px #aaa}
+.sketch button:last-child{margin-left:auto;background:#202127;color:white;padding:10px 16px}
+.sketch canvas{border-radius:5px;width:min(92vw,116dvh);touch-action:none;user-select:none;display:block;cursor:crosshair}
+
+#preferences [hidden]{display:none!important}#preferences button:disabled{opacity:.45;cursor:default}#preferences #planModel{margin-top:16px}#preferences #login{font-weight:600}
+
+/* Only the shell is locked. Transcript, sidebar, dialogs and drawing surfaces
+   retain their own scrolling, selection and gesture handling. */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
+@media(pointer:coarse){#device{bottom:max(12px,env(safe-area-inset-bottom))}}
+
+.roleChoice{display:grid;grid-template-columns:minmax(0,1fr) 8rem;gap:10px;align-items:end}
+#preferences .roleChoice select{margin-top:6px;min-width:0;text-overflow:ellipsis}
+.roleChoice label{min-width:0}
+@media(max-width:410px){.roleChoice{grid-template-columns:1fr;gap:0}}
+
+
+.mobile-sidebar-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body:has([data-lh-panel=sidebar][aria-hidden=false]) #device{display:none}
+#sidebar-device{max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--border);border-radius:999px;padding:4px 8px;color:var(--muted-foreground);font:12px LHMono,monospace}
+#sidebar-device:hover{color:var(--foreground);background:var(--accent)}
+.mobile-row-menu{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:32px;border-radius:6px;background:var(--background);color:var(--muted-foreground);opacity:0}
+.mobile-row-menu:hover,.mobile-row-menu:focus-visible{background:var(--accent);color:var(--foreground)}
+[data-testid=session-list] :has(> .mobile-row-menu):hover > .mobile-row-menu,.mobile-row-menu:focus-visible{opacity:1}
+@media(pointer:coarse){.mobile-row-menu{opacity:1}}
+[data-testid=session-list] :has(> .mobile-row-menu){padding-inline-end:40px}
+.mobile-menu-action{text-align:left;padding:6px 10px;border-radius:8px}
+.mobile-menu-action:hover{background:var(--accent)}
+.mobile-move-dialog{margin:auto;width:min(360px,90vw);padding:20px;border:1px solid var(--border);border-radius:14px;background:var(--background);color:var(--foreground)}
+.mobile-move-dialog::backdrop{background:#0008}
+.mobile-move-dialog select{display:block;width:100%;margin:10px 0 16px}
+.mobile-move-dialog :is(select,button){border:1px solid var(--border);border-radius:7px;background:var(--accent);padding:7px 10px}
+[data-testid=composer] [role=textbox]{padding-block:max(0px,calc((2.5rem - 1.25em)/2))}
+[data-testid=composer] :is([aria-label="Draw a sketch"],[aria-label="Attach files"]){height:2.5rem;display:grid;place-items:center;flex-shrink:0}
+
+/* A simple KaTeX atom needs no scrollport. Safari can then align its
+   real text baseline, without affecting the wide-formula scroll rules. */
+[data-session-surface] :is(
+  :not(.katex-display) > .katex,
+  .lh-nobreak:has(.katex)
+):has(.katex-base:only-child > .katex-strut + .mord:last-child:not(.mfrac,.sqrt,.accent,.overline,.underline)):not(:where([data-question-preview] *)){
+  overflow:visible;
+  max-width:100%;
+  padding:0;
+  margin:0;
+}
+
+.lh-ipad-shell{height:var(--lh-visible-height,100dvh)}
+.lh-history-more{align-self:center;padding:8px 14px;margin-bottom:12px;border:1px solid var(--border);border-radius:999px;font:12px LHMono,monospace;color:var(--muted-foreground)}
+.lh-history-more:hover{background:var(--accent);color:var(--foreground)}
+
+#preferences .graph-sync-option{display:flex;align-items:center;gap:8px}
+#preferences #syncGraph{width:auto;margin:0}
+html[data-lh-keyboard] [data-lh-panel=sidebar]{transition:none!important}
+[data-lh-panel=sidebar][aria-hidden=false]{flex:none;width:18rem;isolation:isolate;transform:translateZ(0);background:var(--background)}

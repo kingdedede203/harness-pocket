@@ -1,0 +1,105 @@
+name: Build LearnHarness
+on:
+  workflow_dispatch:
+  push:
+    tags: ['companion-v*']
+permissions:
+  contents: read
+jobs:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            name: linux-x64
+          - os: windows-2025
+            name: windows-x64
+    runs-on: ${{ matrix.os }}
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/turns.test.mjs
+      - run: node tests/replication.test.mjs
+      - run: node tests/graph-sync.test.mjs
+      - run: node tests/subscriptions.test.mjs
+      - uses: actions/checkout@v4
+        with:
+          repository: amosblomqvist/learnharness
+          ref: 60302c52a81f55b264c996d10a921969cb388fa5
+          path: upstream
+          persist-credentials: false
+      - run: node host/prepare-desktop.mjs upstream
+      - name: Build pinned LearnHarness and core plugins
+        working-directory: upstream
+        run: |
+          npm ci
+          npm run plugins:setup
+          npm run build
+          node scripts/build-server.mjs
+      - run: node host/package.mjs upstream
+      - name: Test two devices with a local model fixture
+        if: runner.os == 'Linux'
+        run: node tests/browser.mjs upstream LearnHarness-Host
+      - if: runner.os == 'Linux'
+        run: node tests/independent.mjs upstream LearnHarness-Host
+      - if: runner.os == 'Linux'
+        run: tar czf LearnHarness-linux-x64.tar.gz LearnHarness-Host
+      - if: runner.os == 'Windows'
+        run: 7z a -tzip LearnHarness-windows-x64.zip LearnHarness-Host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: LearnHarness-${{ matrix.name }}.*
+          if-no-files-found: error
+  ipad:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build both Simulator and device targets
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project LearnHarness.xcodeproj -scheme LearnHarness -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project LearnHarness.xcodeproj -scheme LearnHarness -configuration Release -destination 'generic/platform=iOS' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R DerivedData/Build/Products/Release-iphoneos/LearnHarness.app Payload/
+          test -s Payload/LearnHarness.app/Offline/app.js
+          test -s Payload/LearnHarness.app/Offline/subscriptions.js
+          ditto -c -k --keepParent Payload LearnHarness-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipad
+          path: ios/LearnHarness-unsigned.ipa
+          if-no-files-found: error
+  draft:
+    needs: [host, ipad]
+    if: startsWith(github.ref, 'refs/tags/companion-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: files
+      - name: Prepare release for manual review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd files
+          sha256sum LearnHarness-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$GITHUB_REF_NAME" --notes "Personal preview. Standalone iPad tutor with optional private folder sync. See the README. The unsigned IPA requires signing before installation." LearnHarness-* SHA256SUMS
