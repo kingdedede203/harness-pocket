@@ -27,12 +27,19 @@ function trackViewport(){
     cancelAnimationFrame(frame)
     frame=requestAnimationFrame(()=>{
       const root=document.documentElement
-      const height=Math.round(viewport.height)+'px'
-      if(root.style.getPropertyValue('--lh-visible-height')!==height)root.style.setProperty('--lh-visible-height',height)
+      for(const [name,value] of [
+        ['--lh-visible-height',viewport.height],['--lh-visible-width',viewport.width],
+        ['--lh-visible-left',viewport.offsetLeft],['--lh-visible-top',viewport.offsetTop]
+      ]){
+        const px=Math.round(value)+'px'
+        if(root.style.getPropertyValue(name)!==px)root.style.setProperty(name,px)
+      }
+      root.setAttribute('data-lh-native-viewport','')
       root.toggleAttribute('data-lh-keyboard',window.innerHeight-viewport.height>100||document.activeElement?.matches('[contenteditable=true],input,textarea')===true)
     })
   }
   viewport.addEventListener('resize',update)
+  viewport.addEventListener('scroll',update)
   window.addEventListener('resize',update)
   document.addEventListener('focusin',update)
   document.addEventListener('focusout',update)

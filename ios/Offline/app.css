@@ -88,7 +88,15 @@ body:has([data-lh-panel=sidebar][aria-hidden=false]) #device{display:none}
 #preferences .graph-sync-option{display:flex;align-items:center;gap:8px}
 #preferences #syncGraph{width:auto;margin:0}
 html[data-lh-keyboard] [data-lh-panel=sidebar]{transition:none!important}
-[data-lh-panel=sidebar][aria-hidden=false]{flex:none;width:18rem;isolation:isolate;transform:translateZ(0);background:var(--background)}
+[data-lh-panel=sidebar][aria-hidden=false]{flex:none;width:18rem;background:var(--background)}
+
+html[data-lh-native-viewport] .lh-ipad-shell{
+  position:fixed;
+  top:var(--lh-visible-top,0px);
+  left:var(--lh-visible-left,0px);
+  width:var(--lh-visible-width,100%);
+  overflow:hidden;
+}
 
 .drawing-pad-root {
   position: absolute; inset: 0;
