@@ -42,7 +42,7 @@ For low-friction distribution beyond personal signing, a maintainer can arrange 
 
 1. Open the app. For subscriptions, select **ChatGPT**, **GitHub Copilot** or **Grok**, complete the browser confirmation, choose a model and save. Use an account authorized for the selected service. Subscription requests never switch to API-key billing on failure. For API access, select **OpenAI API**, **Anthropic API**, **Google Gemini API**, **xAI API** or **OpenAI-compatible**. Supply a model ID with function calling and your own API key. Use a vision-capable model for sketches and pictures. A custom endpoint needs the full HTTPS API base including its version path. Save the provider.
 2. Choose Teach or Practice and ask a question. Use the paperclip to insert a file into your draft, or the pencil to draw and attach an image. Check the draft before sending. Text inserted into a lesson becomes part of its history.
-3. Tap the status button beside Settings for provider controls, pending replies, transcript export and optional sync. **Extract this lesson** sends the new tutor prose to your provider for one extra model call. The graph stays local.
+3. Tap the status button beside Settings for provider controls, pending replies, transcript export and optional sync. **Extract this lesson** sends the new tutor prose to your provider for one extra model call. Graph additions stay local until you enable graph sync.
 4. **Flashcards** appears in the sidebar. Create a deck and cards manually, or generate cards from notes or graph material using the Cheap role. Use a lesson’s **Open Notes** and **Drawing Pad** controls for written and handwritten work. Plugin settings are accessible under the device button. Plugin data remains local.
 5. If the network goes away, main replies are saved locally. With the app open, an offline submission resumes on network return. A failed or interrupted request can require **Resume**. Check the transcript first to avoid paying twice. If several messages are entered before reconnection, the tutor can answer them together.
 
@@ -136,4 +136,4 @@ AGPL-3.0-only. See [LICENSE](LICENSE). LearnHarness, the interface and the icon 
 
 ## Publishing your fork
 
-This repository ships the companion source and bundled iPad web assets. The release workflow builds the desktop packages and an unsigned iPad IPA. Personal profiles, Dropbox folders, credentials and provisioning files belong outside this repository. Push the main branch to your GitHub remote. Push a tag such as `companion-v0.1.7` when you want GitHub Actions to prepare a draft release.
+This repository ships the companion source and bundled iPad web assets. The release workflow builds the desktop packages and an unsigned iPad IPA. Personal profiles, Dropbox folders, credentials and provisioning files belong outside this repository. Push the main branch to your GitHub remote. Push a tag such as `companion-v0.1.8` when you want GitHub Actions to prepare a draft release.
