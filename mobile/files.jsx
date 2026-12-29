@@ -21,27 +21,43 @@ export async function textFrom(file){
 }
 export function AttachFilesButton({editorRef}){
   const picker=useRef()
-  async function insert(file){
+  async function insertFiles(files){
     const editor=editorRef.current
-    if(!file||!editor)return
+    if(!files.length||!editor)return
     try{
-      if(file.type.startsWith('image/')){
-        const dt=new DataTransfer()
-        dt.items.add(file)
-        const event=new Event('paste',{bubbles:true,cancelable:true})
-        Object.defineProperty(event,'clipboardData',{value:dt})
-        editor.focus()
-        if(editor.dispatchEvent(event))throw Error('Paste the image into the active composer.')
-      }else{
-        const text=await textFrom(file)
+      const images=[]
+      const excerpts=[]
+      let length=0
+      for(const file of files){
+        if(file.type.startsWith('image/')){
+          images.push(file)
+          continue
+        }
+        const excerpt='\n\n['+file.name+']\n'+await textFrom(file)+'\n'
         if(editor!==editorRef.current)return
-        editor.focus()
+        length+=excerpt.length
+        if(files.length>1&&length>120000)throw Error('Choose excerpts under 120,000 characters in total.')
+        excerpts.push(excerpt)
+      }
+      editor.focus()
+      if(excerpts.length){
         const sel=window.getSelection()
         sel.selectAllChildren(editor);sel.collapseToEnd()
-        if(!document.execCommand('insertText',false,'\n\n['+file.name+']\n'+text+'\n'))throw Error('Unable to insert this file. Paste the text instead.')
+        if(!document.execCommand('insertText',false,excerpts.join('')))throw Error('Unable to insert the files. Paste the text instead.')
+      }
+      if(images.length){
+        const dt=new DataTransfer()
+        for(const file of images)dt.items.add(file)
+        const event=new Event('paste',{bubbles:true,cancelable:true})
+        Object.defineProperty(event,'clipboardData',{value:dt})
+        if(editor.dispatchEvent(event))throw Error('Paste the images into the active composer.')
       }
     }catch(e){state.error=e.message;badge();document.getElementById('device').click()}
   }
-  return <><Sketch insert={insert}/><input hidden ref={picker} type="file" accept=".txt,.md,.markdown,.tex,.rst,.org,.adoc,.pdf,image/jpeg,image/png,image/webp,image/gif" onChange={e=>{void insert(e.target.files?.[0]);e.target.value=''}}/>
-    <button type="button" aria-label="Attach files" title="Insert text or an image into this draft" onClick={()=>picker.current.click()} style={{padding:8,opacity:.75}}><Paperclip size={17}/></button></>
+  return <><Sketch insert={file=>insertFiles([file])}/><input hidden ref={picker} type="file" multiple accept=".txt,.md,.markdown,.tex,.rst,.org,.adoc,.pdf,image/jpeg,image/png,image/webp,image/gif" onChange={e=>{
+    const files=Array.from(e.currentTarget.files)
+    e.currentTarget.value=''
+    void insertFiles(files)
+  }}/>
+    <button type="button" aria-label="Attach files" title="Insert text or images into this draft" onClick={()=>picker.current.click()} style={{padding:8,opacity:.75}}><Paperclip size={17}/></button></>
 }
