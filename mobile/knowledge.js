@@ -1,6 +1,7 @@
 import {graphRecords,mergeGraph} from '../sync/graph.mjs'
 import {readGraphSnapshot} from './graph-import.js'
 import {applyOrganizationAction,emptySourceOrganization,parseOrganizationAction,parseSourceOrganization,placeImportedSource,placementOf} from '@/src/core/source-organization'
+import {resolveSettings} from '@/src/core'
 import {graphSnapshot,mergeFindings} from '@/src/core/graph.ts'
 import {textFrom} from './files.jsx'
 import {uid} from '../sync/records.mjs'
@@ -111,23 +112,67 @@ export async function prepareGraph(request){
     }catch(error){$('graphStatus').textContent=error.message}
   }
   $('extract').onclick=async()=>{
-    const chat=state.chats[location.hash.split('/')[2]],status=$('graphStatus')
-    if(!chat||chat.kind==='practice'){status.textContent='Open a teaching session to extract its ideas.';return}
-    const source=[]
-    for(const m of chat.messages){
-      if(m.role!=='assistant'||data.covered.includes(m.id))continue
-      const text=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n')
-      if(text)source.push({id:m.id,text})
-    }
-    if(!source.length){status.textContent='No new tutor prose to extract.';return}
-    if(!confirm('Send new tutor prose to your provider for one additional model call?'))return
-    $('extract').disabled=true;status.textContent='Extracting ideas…'
+    const id=location.hash.split('/')[2],status=$('graphStatus')
+    status.textContent=''
     try{
-      const result=await extract(request,chat.id,source)
+      const job=startExtraction(id,request)
+      if(!job){status.textContent='No new tutor prose to extract.';return}
+      $('extract').disabled=true;status.textContent='Extracting ideas…'
+      const result=await job
       status.textContent='Added '+result.nodes+' ideas. Open Home to see the graph.'
-    }catch(e){status.textContent=e.message}
+    }catch(error){status.textContent=error.message}
     finally{$('extract').disabled=false}
   }
+}
+
+const activeExtractions=new Map(),failures=new Map()
+const graphEnabled=()=>resolveSettings(state.settings).graph.enabled
+function lessonProse(chat){
+  if(!chat||chat.kind==='practice')return []
+  return chat.messages.flatMap(message=>{
+    if(message.role!=='assistant')return []
+    const text=Array.isArray(message.content)?message.content.filter(block=>block.type==='text').map(block=>block.text).join('\n'):message.content
+    return typeof text==='string'&&text.trim()?[{id:message.id,text}]:[]
+  })
+}
+function coveredMessages(chatId){
+  const covered=new Set(data.covered)
+  for(const record of [...data.nodes,...data.chains]){
+    for(const point of record.provenance)if(point.chatId===chatId)covered.add(point.messageId)
+  }
+  return covered
+}
+export function extractionCoverage(id){
+  const chat=state.chats[id]
+  if(!chat||chat.kind==='practice'||!graphEnabled())return null
+  const prose=lessonProse(chat),covered=coveredMessages(id)
+  const outstanding=prose.filter(message=>!covered.has(message.id))
+  return {totalMessages:prose.length,coveredCount:prose.length-outstanding.length,
+    uncoveredCount:outstanding.length,uncoveredTokens:Math.ceil(outstanding.reduce((sum,item)=>sum+item.text.length,0)/4),
+    running:activeExtractions.has(id),lastFoldedAt:data.extractedAt?.[id]??null,lastError:failures.get(id)??null}
+}
+export const extractionRuns=()=>[...activeExtractions.values()].map(({job,...run})=>run)
+export function startExtraction(id,request){
+  const chat=state.chats[id]
+  if(!chat||chat.kind==='practice')throw Error('Open a teaching session to extract its ideas.')
+  if(!graphEnabled())throw Error('The knowledge graph is disabled.')
+  if(activeExtractions.has(id))return activeExtractions.get(id).job
+  const covered=coveredMessages(id),source=lessonProse(chat).filter(message=>!covered.has(message.id))
+  if(!source.length)return
+  if(!navigator.onLine)throw Error('Connect to the internet before extracting the lesson.')
+  if(!state.cfg.model)throw Error('Choose a model for this device first.')
+  if(!confirm('Send new tutor prose to your provider for one additional model call?'))return
+  failures.delete(id)
+  const job=extract(request,id,source).catch(error=>{
+    failures.set(id,error.message)
+    throw error
+  }).finally(()=>{
+    activeExtractions.delete(id)
+    notify('activity-changed')
+  })
+  activeExtractions.set(id,{id,chatId:id,sessionId:id,title:chat.title,label:chat.title,phase:'extracting',startedAt:Date.now(),job})
+  notify('activity-changed')
+  return job
 }
 
 let lastWrite=Promise.resolve()
@@ -145,7 +190,10 @@ function extract(request,id,source,filePath){
   return updateKnowledge(()=>apply(request,id,source,filePath))
 }
 async function apply(request,id,source,filePath){
-      if(!filePath)source=source.filter(message=>!data.covered.includes(message.id))
+      if(!filePath){
+        const covered=coveredMessages(id)
+        source=source.filter(message=>!covered.has(message.id))
+      }
       if(!source.length)return {nodes:0,chains:0}
       const message=await request(TUTOR_DATA.extract,[{role:'user',content:source.map(p=>'TEACHER ['+p.id+'] '+p.text).join('\n\n')}],[tool])
       const f=message.content.find(c=>c.name==='submit_findings')?.arguments
@@ -165,6 +213,7 @@ async function apply(request,id,source,filePath){
         updated.organization=placeImportedSource(updated.organization,id,filePath,newFolder)
       }
       updated.covered.push(...source.map(m=>m.id))
+      if(!filePath)(updated.extractedAt??={})[id]=now()
       await saveKnowledge(updated)
       notify('sources-changed')
       notify('activity-changed')

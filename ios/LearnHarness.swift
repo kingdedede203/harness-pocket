@@ -106,7 +106,7 @@ private enum Records {
             return text
         }
         if operation == "write" || operation == "read" {
-            guard let key=b["key"],key.range(of:#"^(device|settings|provider|plugins|note_chat_[A-Za-z0-9_-]{1,120}|knowledge|graphsync|ids|graphpositions|graphrender-settings|chat_[A-Za-z0-9_-]{1,120})$"#,options:.regularExpression) != nil else { throw Failure("Invalid storage key.") }
+            guard let key=b["key"],key.range(of:#"^(device|settings|provider|plugins|pluginprefs|note_chat_[A-Za-z0-9_-]{1,120}|knowledge|graphsync|ids|graphpositions|graphrender-settings|chat_[A-Za-z0-9_-]{1,120})$"#,options:.regularExpression) != nil else { throw Failure("Invalid storage key.") }
             let dir = URL.applicationSupportDirectory.appending(path:"Independent",directoryHint:.isDirectory)
             try fm.createDirectory(at:dir,withIntermediateDirectories:true)
             let file=dir.appending(path:key+".json")

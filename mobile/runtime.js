@@ -1,7 +1,7 @@
 import {choice,select,levels,modelIds} from './effort.js'
 import {setupPlugins,pluginAPI} from './plugins.js'
 import {sessionMarkdown,inputAppends,dismissAppends,phaseAt3Lh,hasUnresolvedQuestion,activeProblemOf,newGraphContextMessage,graphCostSummary,BUILTIN_THEMES} from '@/src/core'
-import {graph,prepareGraph,importFiles,sourceDirectory,changeSourceDirectory,saveGraphPositions} from './knowledge.js'
+import {graph,prepareGraph,importFiles,sourceDirectory,changeSourceDirectory,saveGraphPositions,extractionCoverage,extractionRuns,startExtraction} from './knowledge.js'
 import {state,storage,restore,save,notify,now,LocalEvents,synchronize,native,ask,badge} from './storage.js'
 import {setup,side,start,request} from './tutor.js'
 import {uid} from '../sync/records.mjs'
@@ -25,8 +25,8 @@ async function handle(url,options={}){
  const path=url.split('?')[0],method=options.method||'GET',body=typeof options.body==='string'?JSON.parse(options.body):{}
  const [,,resource,id,action,part]=path.split('/')
  switch(resource){
- case 'activity':return json({jobs:[],runs:[],graphRevision:graph().nodes.length,extractions:[]})
- case 'plugins':return json(await pluginAPI(id,action,action==='documents'?options.body:body))
+ case 'activity':return json({jobs:[],runs:[],graphRevision:graph().nodes.length,extractions:extractionRuns()})
+ case 'plugins':return json(await pluginAPI(id,action,action==='documents'?options.body:body,method))
  case 'models':return json(method==='POST'?{outcome:'unchanged',catalog:catalog()}:catalog())
  case 'jobs':return json({jobs:[]})
  case 'themes':return json({themes:BUILTIN_THEMES})
@@ -52,7 +52,14 @@ async function handle(url,options={}){
      if(result.results.some(r=>r.ok))notify('activity-changed')
      return json(result)
    }
-   if(id==='status')return json({runs:[]})
+   if(id==='coverage'&&action==='extract'&&method==='POST'){
+     if(extractionCoverage(body.chatId)?.running)return json({error:'Extraction is already running.'},409)
+     const job=startExtraction(body.chatId,request)
+     if(!job)return json({started:false})
+     void job.catch(()=>{})
+     return json({started:true},202)
+   }
+   if(id==='status')return json({runs:extractionRuns()})
    if(id==='costs')return json(graphCostSummary({chats:[],sources:[]},()=>null))
    if(id==='positions'&&method==='PUT')return json({positions:await saveGraphPositions(body)})
    if(id==='render-settings'||id==='positions'){
@@ -100,7 +107,7 @@ async function handle(url,options={}){
    if(action)return json({error:'This operation requires desktop LearnHarness.'},400)
    if(method==='DELETE'){await save(c,true);return json({ok:true,stats:{},graphRevision:0})}
    if(method==='PUT'){c.title=body.title;await save(c);return json({title:c.title})}
-   return json({...c,settings:choice(id),turnInFlight:state.busy.has(id),compacting:false,turnError:turnError(id)})
+   return json({...c,settings:choice(id),coverage:extractionCoverage(id),turnInFlight:state.busy.has(id),compacting:false,turnError:turnError(id)})
  }
  }
  return json({error:'Desktop feature unavailable on this device.'},404)

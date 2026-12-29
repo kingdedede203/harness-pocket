@@ -17,7 +17,7 @@ function Page(){
   const id=path.split('/')[2],chat=state.chats[id]
   if(path.startsWith('/plugins/'))return <PluginViewScreen pluginId={id} viewId={path.split('/')[3]}/>
   const seed=choice(id)
-  return <ComposerModelDisplay seed={seed}>{chat?<Chat key={id} chatId={id} title={chat.title} kind={chat.kind||'teach'} initialShape={chat.kind==='practice'?'practice':'teaching'} hasRecord={false} initialConfigured={true} initialError={turnError(id)} initiallyInFlight={state.busy.has(id)} initiallyCompacting={false} initialMessages={chat.messages} initialJobs={[]}/>:<Home initialConfigured={true} rendering={true}/>}</ComposerModelDisplay>
+  return <ComposerModelDisplay seed={seed}>{chat?<Chat key={id} chatId={id} title={chat.title} kind={chat.kind||'teach'} initialShape={chat.kind==='practice'?'practice':'teaching'} hasRecord={chat.kind!=='practice'} initialConfigured={true} initialError={turnError(id)} initiallyInFlight={state.busy.has(id)} initiallyCompacting={false} initialMessages={chat.messages} initialJobs={[]}/>:<Home initialConfigured={true} rendering={true}/>}</ComposerModelDisplay>
 }
 async function boot(){
   if(window.webkit?.messageHandlers?.mobile)document.documentElement.setAttribute('data-lh-native-viewport','')

@@ -142,6 +142,8 @@ window.testApp=async()=>{
   await post('graph/sources',{action:'remove-folder',id:sub})
   check((await directory()).organization.placements[id]?.folderId===folderId,'Remove folder and retain its lesson')
 
+  const readLesson=async()=>await (await fetch('/api/chats/'+id)).json()
+  check((await readLesson()).coverage.uncoveredCount===1,'Session coverage counts new tutor prose')
   const realConfirm=window.confirm
   window.confirm=()=>true
   try{
@@ -152,6 +154,10 @@ window.testApp=async()=>{
     check(snapshot.propositions.length===2&&snapshot.edges.length>0,'Graph produced two propositions and connected them')
     el('extract').click()
     check(window.graphCalls===1&&el('graphStatus').textContent.includes('No new'),'Repeated extraction uses no extra call')
+    const coverage=(await readLesson()).coverage
+    check(coverage.coveredCount===1&&coverage.uncoveredCount===0&&coverage.lastFoldedAt,'Session coverage reflects completed extraction')
+    const extraction=await post('graph/coverage/extract',{chatId:id})
+    check(extraction.started===false&&window.graphCalls===1,'Session extraction endpoint skips covered material')
     check(JSON.parse(localFixture.get('knowledge')).nodes.length===2,'Graph persisted locally')
     const positionId=snapshot.nodes[0].id
     await fetch('/api/graph/positions',{method:'PUT',body:JSON.stringify({[positionId]:{x:10,y:20}})})
@@ -200,6 +206,17 @@ window.testApp=async()=>{
   check((await fs('get-state')).propositions.some(p=>p.name==='Sun'),'Generated cards from notes')
   const phases=window.__lhPluginWindow.manager.getSnapshot().plugins.map(p=>[p.info.id,p.phase,p.error||p.info.error])
   check(phases.every(p=>p[1]==='active'),'All four plugin frontends active '+JSON.stringify(phases))
+  el('sidebar-device').click()
+  const toggle=document.querySelector('input[data-plugin-id="flashcards"]')
+  toggle.click()
+  await until(()=>JSON.parse(localFixture.get('pluginprefs')||'[]').includes('flashcards')&&el('cards').hidden&&!toggle.disabled)
+  await until(()=>window.__lhPluginWindow.manager.getSnapshot().plugins.some(p=>p.info.id==='flashcards'&&p.phase==='disabled'))
+  const rejected=await fetch('/api/plugins/flashcards/call',{method:'POST',body:JSON.stringify({operation:'get-state',input:{}})})
+  check(!rejected.ok,'Disabled plugin frontend and backend stop')
+  toggle.click()
+  await until(()=>!el('cards').hidden&&!toggle.disabled)
+  check((await fs('get-state')).decks.some(deck=>deck.name==='Astronomy'),'Re-enabled plugin retains its data')
+  el('close').click()
   await navigate('/plugins/flashcards/library')
   await until(()=>document.body.innerText.includes('Astronomy'))
   return window.testState
