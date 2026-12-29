@@ -81,22 +81,17 @@ body:has([data-lh-panel=sidebar][aria-hidden=false]) #device{display:none}
   margin:0;
 }
 
-.lh-ipad-shell{height:var(--lh-visible-height,100dvh)}
+.lh-ipad-shell{height:100dvh}
 .lh-history-more{align-self:center;padding:8px 14px;margin-bottom:12px;border:1px solid var(--border);border-radius:999px;font:12px LHMono,monospace;color:var(--muted-foreground)}
 .lh-history-more:hover{background:var(--accent);color:var(--foreground)}
 
 #preferences .graph-sync-option{display:flex;align-items:center;gap:8px}
 #preferences #syncGraph{width:auto;margin:0}
-html[data-lh-keyboard] [data-lh-panel=sidebar]{transition:none!important}
 [data-lh-panel=sidebar][aria-hidden=false]{flex:none;width:18rem;background:var(--background)}
 
-html[data-lh-native-viewport] .lh-ipad-shell{
-  position:fixed;
-  top:var(--lh-visible-top,0px);
-  left:var(--lh-visible-left,0px);
-  width:var(--lh-visible-width,100%);
-  overflow:hidden;
-}
+/* The native keyboard guide resizes the web view itself. Keep both columns
+   in that viewport and let the transcript own its scroll position. */
+html[data-lh-native-viewport] .lh-ipad-shell{height:100%;overflow:hidden}
 
 .drawing-pad-root {
   position: absolute; inset: 0;

@@ -159,7 +159,7 @@ private enum Records {
 
 struct LocalTutor: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
-    func makeUIView(context: Context) -> WKWebView {
+    func makeUIView(context: Context) -> UIView {
         let config=WKWebViewConfiguration()
         #if SWIFT_PACKAGE
         let resources=Bundle.module
@@ -177,6 +177,9 @@ struct LocalTutor: UIViewRepresentable {
         view.scrollView.automaticallyAdjustsScrollIndicatorInsets = false
         view.scrollView.showsHorizontalScrollIndicator = false
         view.scrollView.showsVerticalScrollIndicator = false
+        // Inner web panels scroll independently. Prevent the root scroll view
+        // from panning the entire shell to reveal the focused composer.
+        view.scrollView.isScrollEnabled = false
         view.scrollView.bounces = false
         view.scrollView.bouncesZoom = false
         view.scrollView.pinchGestureRecognizer?.isEnabled = false
@@ -186,10 +189,25 @@ struct LocalTutor: UIViewRepresentable {
         } else {
             view.loadHTMLString("<h2>LearnHarness could not find its offline files. Install a complete build.</h2>",baseURL:nil)
         }
-        return view
+        let container=UIView()
+        // Only UIKit adjusts the height for a docked keyboard. The entire
+        // web layout then receives one new viewport with the same origin.
+        let guide=container.keyboardLayoutGuide
+        guide.usesBottomSafeArea = false
+        guide.followsUndockedKeyboard = false
+        view.translatesAutoresizingMaskIntoConstraints=false
+        container.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo:container.topAnchor),
+            view.leadingAnchor.constraint(equalTo:container.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo:container.trailingAnchor),
+            view.bottomAnchor.constraint(equalTo:guide.topAnchor)
+        ])
+        return container
     }
-    func updateUIView(_ view: WKWebView,context:Context) {}
-    static func dismantleUIView(_ view: WKWebView,coordinator:Bridge) {
+    func updateUIView(_ container: UIView,context:Context) {}
+    static func dismantleUIView(_ container: UIView,coordinator:Bridge) {
+        guard let view=coordinator.view else {return}
         view.configuration.userContentController.removeScriptMessageHandler(forName:"credentials",contentWorld:coordinator.accounts.world)
         view.configuration.userContentController.removeScriptMessageHandler(forName:"mobile",contentWorld:.page)
     }
