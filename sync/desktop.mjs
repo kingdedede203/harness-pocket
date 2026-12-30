@@ -37,12 +37,12 @@ export function start(folder,data,interval=4500){
     const raw=read(file(id)),chat=portable(raw)
     if(!chat||chat.id!==id)return
     const was=fs.existsSync(meta(id))?read(meta(id)):undefined
-    const frame=was&&was.hash===hash(chat)?{rev:was.rev,parents:was.parents,chat}:edit(chat,was)
+    const frame=was&&was.hash===hash(chat)?{rev:was.rev,parents:was.parents,...(was.forks?{forks:was.forks}:{}),chat}:edit(chat,was)
     return {raw,frame,changed:frame.rev!==was?.rev}
   }
   function mark(frame){
-    const {rev,parents,chat}=frame
-    atomic(meta(chat.id),{rev,parents,hash:hash(chat)})
+    const {rev,parents,forks,chat}=frame
+    atomic(meta(chat.id),{rev,parents,forks,hash:hash(chat)})
   }
   function publish(frame){
     atomic(path.join(folder,filename(device,frame.chat.id)),frame)
@@ -85,7 +85,7 @@ export function start(folder,data,interval=4500){
       // or overwritten by background sync.
       if(!local&&(fs.existsSync(meta(id))||fs.existsSync(file(id))))continue
       const {head,fork}=merge(local?.frame,remote)
-      if(fork&&!fs.existsSync(file(fork.chat.id))){publish(fork);install(fork)}
+      if(fork&&!fs.existsSync(file(fork.chat.id))&&!fs.existsSync(meta(fork.chat.id))){publish(fork);install(fork)}
       if(head!==local?.frame){
         if(head!==remote)publish(head)
         install(head,local?.raw)

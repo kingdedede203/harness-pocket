@@ -13,7 +13,7 @@ export function portable(c){
     ![c.createdAt,c.updatedAt].every(x=>typeof x==='string'&&Number.isFinite(Date.parse(x)))||
     !c.messages.every(m=>m && typeof m.id==='string' && ['user','assistant','toolResult','custom'].includes(m.role)))return null
   const {id,title,createdAt,updatedAt,messages,kind,tree,imageSnapshots,turns,sideChats}=c
-  if(sideChats && (!Array.isArray(sideChats)||sideChats.some(s=>s.antigravityResume)))return null
+  if(sideChats && (!Array.isArray(sideChats)||sideChats.some(s=>!s||s.antigravityResume||typeof s.id!=='string'||typeof s.anchor?.messageId!=='string'||!Array.isArray(s.messages))))return null
   return {id,title,createdAt,updatedAt,messages,kind,tree,imageSnapshots,turns,sideChats,version:2}
 }
 export function parseFile(name,raw){
@@ -23,28 +23,62 @@ export function parseFile(name,raw){
   const chat=portable(item.chat)
   if(!chat||chat.id!==m[2]||!validRevision.test(item.rev)||!Array.isArray(item.parents)||
     !item.parents.every(p=>validRevision.test(p))||item.parents.includes(item.rev))throw Error('Invalid conversation file: '+name)
-  return {chat,rev:item.rev,parents:item.parents}
+  if(item.forks!==undefined && (!Array.isArray(item.forks)||!item.forks.every(rev=>item.parents.includes(rev))))throw Error('Invalid branch list')
+  return {chat,rev:item.rev,parents:item.parents,...branchList(item.forks)}
 }
+function branchList(revisions){
+  return revisions?.length?{forks:[...new Set(revisions)].sort()}:{}
+}
+
+function conflictCopy(frame){
+  const chat={...frame.chat,id:'chat_fork_'+frame.rev,title:frame.chat.title+' (offline copy)'}
+  return {chat,rev:frame.rev,parents:[]}
+}
+
 export function edit(record,prior){
   const chat=portable(record)
   if(!chat)throw Error('Unsupported conversation')
   if(prior && JSON.stringify(chat)===JSON.stringify(prior.chat))return prior
-  return {chat,rev:uid(),parents:prior?[...prior.parents,prior.rev]:[]}
+  return {chat,rev:uid(),parents:prior?[...prior.parents,prior.rev]:[],...branchList(prior?.forks)}
 }
 const prefix=(a,b)=>a.length<=b.length&&a.every((m,i)=>JSON.stringify(m)===JSON.stringify(b[i]))
+// A longer side exchange is a continuation only if every previous
+// thread and message is still present at the same teaching segment.
+function containsHistory(newer,older){
+  if(!prefix(older.messages,newer.messages))return false
+  return (older.sideChats||[]).every(thread=>{
+    const next=newer.sideChats?.find(item=>item.id===thread.id)
+    return next && thread.anchor.messageId===next.anchor.messageId &&
+      prefix(thread.messages,next.messages)
+  })
+}
+
 export function merge(local,remote){
   if(!local)return {head:remote}
   if(local.chat.id!==remote.chat.id)throw Error('Mismatched conversations')
-  if(remote.parents.includes(local.rev))return {head:remote}
-  if(local.rev===remote.rev||local.parents.includes(remote.rev))return {head:local}
+  if(local.rev===remote.rev){
+    // Concurrent resolutions can learn additional ancestors for the same winner.
+    if(remote.parents.every(parent=>local.parents.includes(parent)) &&
+       (remote.forks||[]).every(rev=>local.forks?.includes(rev)))return {head:local}
+    return {head:{...local,parents:[...new Set([...local.parents,...remote.parents])].sort(),
+      ...branchList([...(local.forks||[]),...(remote.forks||[])])}}
+  }
+  if(remote.parents.includes(local.rev)){
+    // The winner can arrive before the separately published conflict file.
+    if(remote.forks?.includes(local.rev))return {head:remote,fork:conflictCopy(local)}
+    return {head:remote}
+  }
+  if(local.parents.includes(remote.rev))return {head:local}
   // Concurrent heads. Resolve symmetrically. Each peer calculates the same
   // canonical revision and backup ID, even if both reconcile at once.
   let [a,b]=local.rev>remote.rev?[local,remote]:[remote,local]
-  const compatible=JSON.stringify(a.chat.sideChats)===JSON.stringify(b.chat.sideChats)
-  if(compatible && a.chat.messages.length<b.chat.messages.length && prefix(a.chat.messages,b.chat.messages))[a,b]=[b,a]
+  const keepA=containsHistory(a.chat,b.chat)
+  const keepB=containsHistory(b.chat,a.chat)
+  if(!keepA && keepB)[a,b]=[b,a]
   const parents=[...new Set([...a.parents,...b.parents,b.rev])].filter(x=>x!==a.rev).sort()
-  const head={...a,parents}
-  if(compatible&&prefix(b.chat.messages,a.chat.messages))return {head}
-  const chat={...b.chat,id:'chat_fork_'+b.rev,title:b.chat.title+' (offline copy)'}
-  return {head,fork:{chat,rev:b.rev,parents:[]}}
+  const forks=[...(a.forks||[]),...(b.forks||[])]
+  if(!keepA&&!keepB)forks.push(b.rev)
+  const head={...a,parents,...branchList(forks)}
+  if(keepA||keepB)return {head}
+  return {head,fork:conflictCopy(b)}
 }

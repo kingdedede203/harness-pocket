@@ -91,3 +91,31 @@ test('live folder selection publishes existing lessons and disconnect stops tran
     assert.equal(frame.chat.messages[0].content,'hi')
   }
 })
+
+test('a deleted conflict copy stays deleted through restart and repeated fork resolution',t=>{
+  const root=mkdtempSync(join(tmpdir(),'lh-remove-'))
+  const folder=join(root,'shared'),data=join(root,'pc')
+  mkdirSync(folder)
+  let worker=start(folder,data)
+  t.after(()=>{worker.stop();rmSync(root,{recursive:true})})
+  const base=edit(chat())
+  const winner={...add(base,'A'),rev:'f'.repeat(32)}
+  const loser={...add(base,'B'),rev:'1'.repeat(32)}
+  const fork=merge(winner,loser).fork
+  const path=id=>join(data,'chats',id+'.json')
+  const publish=frame=>writeFileSync(join(folder,filename(uid(),frame.chat.id)),JSON.stringify(frame))
+  publish(fork)
+  worker.tick()
+  assert.equal(JSON.parse(readFileSync(path(fork.chat.id))).id,fork.chat.id)
+  rmSync(path(fork.chat.id))
+  worker.stop()
+  worker=start(folder,data)
+  publish(winner)
+  publish(loser)
+  worker.tick()
+  assert.deepEqual(readdirSync(join(data,'chats')),['chat_abc.json'])
+  rmSync(path('chat_abc'))
+  publish(add(winner,'more'))
+  worker.tick()
+  assert.deepEqual(readdirSync(join(data,'chats')),[])
+})

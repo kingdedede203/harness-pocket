@@ -103,10 +103,12 @@ async function receive(name){
 }
 export function badge(){
   const n=Object.keys(state.pending).length
-  const label=state.error?'Review':n?n+' pending':folder?state.sync==='Up to date'?'Synced':'Sync status':'This device'
+  const label=state.error?'Review':n?n+' pending':folder?state.sync==='Folder checked'?'Folder checked':'Sync status':'This device'
   $('device').textContent=label
   if($('sidebar-device'))$('sidebar-device').textContent=label
-  $('syncinfo').textContent=folder?state.sync:'Local only. Choose the same private folder on both devices.'
+  const current=state.frames[location.hash.split('/')[2]]
+  const detail=current?' Current lesson · '+current.rev.slice(0,8)+' · '+(current.chat.sideChats?.length||0)+' side threads.':''
+  $('syncinfo').textContent=folder?state.sync+detail:'Local only. Choose the same private folder on both devices.'
   $('notice').textContent=state.error
   $('disconnect').hidden=!folder
 }
@@ -116,7 +118,8 @@ export async function synchronize(){
   scanning=true
   try{
     state.sync='Checking folder…'
-    let skipped=0
+    badge()
+    let skipped=0,deferred=false
     for(const id of [...state.dirty]){
       const frame=state.frames[id]
       if(!frame)continue
@@ -128,10 +131,13 @@ export async function synchronize(){
       const parts=filePattern.exec(name)
       if(!parts||parts[1]===state.device||state.removed[parts[2]])continue
       const id=parts[2]
-      if(state.busy.has(id))continue
+      if(state.busy.has(id)){deferred=true;continue}
       let remote
       try{remote=parseFile(name,await receive(name))}catch{skipped++;continue}
-      if(!remote||state.busy.has(id)||state.removed[id]||seen.get(name)===remote.rev)continue
+      if(!remote||state.removed[id])continue
+      if(state.busy.has(id)){deferred=true;continue}
+      const signature=JSON.stringify([remote.rev,remote.parents,remote.forks])
+      if(seen.get(name)===signature)continue
       const local=state.frames[id]
       const {head,fork}=merge(local,remote)
       if(fork&&!state.frames[fork.chat.id]&&!state.removed[fork.chat.id]){
@@ -143,7 +149,11 @@ export async function synchronize(){
         }
         state.dirty.add(fork.chat.id);await put(fork.chat.id);again=true
       }
-      if(local!==head&&state.frames[id]===local&&!state.busy.has(id)){
+      // Saving a conflict copy yields to local edits and deletion. Only
+      // acknowledge this delivery if the original comparison is still valid.
+      if(state.removed[id])continue
+      if(state.frames[id]!==local||state.busy.has(id)){deferred=true;continue}
+      if(local!==head){
         if(local?.rev!==head.rev){delete state.pending[id];delete state.turnErrors[id]}
         state.frames[id]=head
         state.chats[id]=structuredClone(head.chat)
@@ -151,10 +161,12 @@ export async function synchronize(){
         await put(id)
         notify('chats-changed',id);notify('record-changed',id);notify('side-chats-changed',id)
       }
-      seen.set(name,remote.rev)
+      seen.set(name,signature)
     }
     skipped+=await syncGraph(names)
-    state.sync=skipped?skipped+' files unavailable. Retrying automatically.':'Up to date'
+    if(skipped)state.sync=skipped+' files unavailable. Retrying automatically'
+    else if(deferred||state.dirty.size)state.sync='Waiting to finish syncing'
+    else state.sync='Folder checked'
   }catch(e){state.sync='Folder unavailable. Local changes kept. '+e.message}
   finally{scanning=false;badge();if(again){again=false;setTimeout(synchronize,300)}}
 }
@@ -213,6 +225,10 @@ export async function restore(){
     if(native)await ask('disconnect');else await storage('folder',null)
     folder=null;badge()
   }
-  $('sync').onclick=async()=>{if(folder&&!native)await folder.requestPermission({mode:'readwrite'});await synchronize()}
+  $('sync').onclick=async()=>{
+    if(folder&&!native)await folder.requestPermission({mode:'readwrite'})
+    seen.clear()
+    await synchronize()
+  }
   setInterval(()=>{if(!document.hidden)void synchronize()},12000)
 }

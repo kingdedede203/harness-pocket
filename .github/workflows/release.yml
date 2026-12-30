@@ -39,6 +39,7 @@ jobs:
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
       - run: node tests/turns.test.mjs
       - run: node tests/replication.test.mjs
+      - run: node tests/sync-model.mjs
       - run: node tests/graph-sync.test.mjs
       - run: node tests/subscriptions.test.mjs
       - uses: actions/checkout@v4
