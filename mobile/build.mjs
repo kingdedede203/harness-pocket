@@ -32,6 +32,7 @@ const manifests=plugins.map(id=>{
   return m
 })
 const mobileSources={name:'portable',setup(build){
+  build.onLoad({filter:/components[/\\]lh-mark\.tsx$/},()=>({loader:'tsx',contents:readFileSync(join(src,'../brand/mark.tsx'),'utf8')}))
   build.onLoad({filter:/rich-code-blocks[/\\]dist[/\\]main\.js$/},({path})=>({loader:'js',contents:texModule(dirname(path),readFileSync(path,'utf8'))}))
   build.onLoad({filter:/components[/\\]chat\.tsx$/},({path})=>({loader:'tsx',contents:chatSource(readFileSync(path,'utf8'))}))
   build.onLoad({filter:/components[/\\]sidebar\.tsx$/},({path})=>({loader:'tsx',contents:sidebarSource(readFileSync(path,'utf8'))}))
@@ -58,12 +59,13 @@ for(const id of plugins){
 }
 for(const name of ['index.html','sw.js'])cpSync(join(src,name),join(out,name))
 for(const name of ['icon.png','manifest.webmanifest'])cpSync(join(src,'../web',name),join(out,name))
-writeFileSync(join(out,'manifest.webmanifest'),JSON.stringify({name:'LearnHarness',short_name:'LearnHarness',start_url:'./',scope:'./',display:'standalone',icons:[{src:'icon.png',sizes:'512x512',type:'image/png'}]}))
+writeFileSync(join(out,'manifest.webmanifest'),JSON.stringify({name:'Harness Pocket',short_name:'Harness Pocket',start_url:'./',scope:'./',display:'standalone',icons:[{src:'icon.png',sizes:'512x512',type:'image/png'}]}))
 cpSync(join(src,'fonts'),join(out,'fonts'),{recursive:true})
 await esbuild.build({entryPoints:[join(src,'subscriptions.js')],bundle:true,minify:true,target:'safari17',format:'iife',outfile:join(out,'subscriptions.js'),nodePaths:[join(up,'node_modules')],alias:{pi:join(up,'node_modules/@earendil-works/pi-ai/dist')},define:{'process.env.NODE_ENV':'"production"'},legalComments:'external',external:['node:*']})
 cpSync(join(up,'node_modules/jose/LICENSE.md'),join(out,'jose-LICENSE.md'))
 
 cpSync(join(src,'notices'),join(out,'notices'),{recursive:true})
+for(const name of ['LICENSE','NOTICE.md'])cpSync(join(src,'..',name),join(out,'notices',name))
 for(const dep of ['@noble/hashes','openai','@anthropic-ai/sdk']){
   cpSync(join(up,'node_modules',dep,'LICENSE'),join(out,'notices',dep.replace('/','-')+'-LICENSE.txt'))
 }

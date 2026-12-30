@@ -104,7 +104,7 @@ export function gateway({port, remote, upstream, folder, token, identity}) {
       res.on('close',()=>request.destroy())
       req.pipe(request)
     } catch {
-      if(!res.headersSent) reply(503,{error:'Could not reach LearnHarness.',state:'wait'})
+      if(!res.headersSent) reply(503,{error:'Could not reach Harness Pocket.',state:'wait'})
     }
   })
   server.on('close',queue.close)

@@ -10,19 +10,19 @@ const preference = join(defaultProfile,'desktop-profile.txt')
 const selectedProfile = existsSync(preference) ? readFileSync(preference,'utf8').trim() : ''
 const profile = resolve(process.env.LH_PROFILE || selectedProfile || defaultProfile)
 if (selectedProfile && !process.env.LH_PROFILE && !existsSync(join(profile,'device.json'))) {
-  dialog.showErrorBox('LearnHarness','The selected workspace is unavailable. Check '+preference)
+  dialog.showErrorBox('Harness Pocket','The selected workspace is unavailable. Check '+preference)
   app.exit(1)
 }
 const userData = join(profile, 'desktop')
 mkdirSync(userData, {recursive:true, mode:0o700})
 app.setPath('userData', userData)
-app.setName('LearnHarness')
+app.setName('Harness Pocket')
 let window, server, origin, stopping = false
 let state = {status:'Connecting'}
 function stop(message) {
   if (stopping) return
   stopping = true
-  if (message) dialog.showErrorBox('LearnHarness', message)
+  if (message) dialog.showErrorBox('Harness Pocket', message)
   app.quit()
 }
 function send(action, settings) {
@@ -53,7 +53,8 @@ function menu() {
       {label:'Disconnect folder', enabled:!!state.path, click:()=>send('configure',{path:null,graph:false})},
       {type:'separator'}, {role:'quit'}
     ]},
-    {role:'editMenu'}, {role:'viewMenu'}
+    {role:'editMenu'}, {role:'viewMenu'},
+    {label:'Help', submenu:[{label:'Source and license',click:()=>shell.openExternal('https://github.com/kingdedede203/harness-pocket#license')}]}
   ]))
 }
 async function open(message) {
@@ -99,6 +100,6 @@ else {
       }
     })
     server.on('error',error=>stop(error.message))
-    server.on('exit',()=>stop('The local tutor stopped. Close any previous LearnHarness server using this port and reopen the app.'))
+    server.on('exit',()=>stop('The local tutor stopped. Close any previous Harness Pocket server using this port and reopen the app.'))
   })
 }

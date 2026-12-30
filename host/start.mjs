@@ -81,7 +81,7 @@ app.listen(port,'127.0.0.1',()=>{
     child.send({action:'check'})
     return
   }
-  console.log('\nLearnHarness on this PC   http://127.0.0.1:'+port)
+  console.log('\nHarness Pocket on this PC   http://127.0.0.1:'+port)
   if(remote) console.log('Private iPad address      '+remote)
   console.log('Private pairing code      '+token+'\nProfile                   '+profile)
 })

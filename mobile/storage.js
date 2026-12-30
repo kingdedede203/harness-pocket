@@ -256,7 +256,7 @@ export async function restore(){
     try{
       for(const name of selected.keys()){
         const base=stableName(name)
-        if(!filePattern.test(base)&&!graphPattern.test(base))throw Error('Choose LearnHarness sync JSON files.')
+        if(!filePattern.test(base)&&!graphPattern.test(base))throw Error('Choose Harness Pocket sync JSON files.')
         if(graphPattern.test(base)&&!graphEnabled)throw Error('Enable graph sync to refresh graph records.')
       }
       if(!confirm('Read these files from your private sync folder? Imported changes may sync to your other devices.'))return

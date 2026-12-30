@@ -113,7 +113,7 @@ private enum PlanHTTP {
         web.callAsyncJavaScript("return await globalThis.learnHarnessAccount(command)",arguments:["command":data],in:nil,in:world){ result in
             switch result {
             case .success(let value): reply(value,nil)
-            case .failure: reply(nil,"Account service unavailable. Reopen LearnHarness.")
+            case .failure: reply(nil,"Account service unavailable. Reopen Harness Pocket.")
             }
         }
     }
@@ -221,7 +221,7 @@ private enum PlanHTTP {
                     result[item.name]=item.value
                 }
                 guard result["state"]==self.expected,let reply=try? JSONEncoder().encode(result) else {client.cancel();return}
-                let text="HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nReturn to LearnHarness."
+                let text="HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nReturn to Harness Pocket."
                 client.send(content:Data(text.utf8),completion:.contentProcessed{_ in client.cancel()})
                 self.close(String(decoding:reply,as:UTF8.self))
             }

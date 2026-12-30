@@ -121,7 +121,7 @@ async function handle(url,options={}){
      const image=c.imageSnapshots[part]
      return oldFetch('data:'+image.mimeType+';base64,'+image.data)
    }
-   if(action)return json({error:'This operation requires desktop LearnHarness.'},400)
+   if(action)return json({error:'This operation requires desktop Harness Pocket.'},400)
    if(method==='DELETE'){await save(c,true);return json({ok:true,stats:{},graphRevision:0})}
    if(method==='PUT'){c.title=body.title;await save(c);return json({title:c.title})}
    return json({...c,settings:choice(id),coverage:extractionCoverage(id),turnInFlight:state.busy.has(id),compacting:false,turnError:turnError(id)})
@@ -151,7 +151,7 @@ export async function init(){
       else {
         const a=document.createElement('a')
         a.href=URL.createObjectURL(new Blob([value],{type:'text/markdown'}))
-        a.download='LearnHarness.md';a.click()
+        a.download='Harness Pocket.md';a.click()
         setTimeout(()=>URL.revokeObjectURL(a.href),30000)
       }
     }catch(e){state.error=e.message;badge()}

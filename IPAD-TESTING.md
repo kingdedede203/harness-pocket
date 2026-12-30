@@ -9,7 +9,7 @@ The short path if an unsigned IPA has been built in GitHub Actions is to use the
 ```sh
 xtool devices
 xtool auth login
-xtool install --usb LearnHarness-unsigned.ipa
+xtool install --usb HarnessPocket-unsigned.ipa
 ```
 
 Use your own Apple account locally. Never paste a password, verification code, developer key or token into chat or a repository. Read any certificate or application replacement prompts before proceeding. This project has no signing identity. You may need to trust your developer identity in iPad Settings after installing. The PC can be turned off after installation. A development profile must be renewed when it expires.

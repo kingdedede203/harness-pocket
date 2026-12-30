@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=LearnHarness Companion
+Name=Harness Pocket
 Exec=/opt/learnharness-companion/Start
 Icon=learnharness-companion
 Terminal=false

@@ -85,7 +85,7 @@ async function openAI(previous){
     await put('host',profile)
   }
   const params=new URLSearchParams({client_id:previous?.clientId||'dynamic_agent_client',ext_agent_host_id:profile.id,resource,scope:scopes,response_type:'code',state,nonce,code_challenge:challenge,code_challenge_method:'S256'})
-  if(!previous)params.set('agent_name_hint','LearnHarness')
+  if(!previous)params.set('agent_name_hint','Harness Pocket')
   const reply=JSON.parse(await platform('authorize',{query:params.toString(),state}))
   check(reply.state===state&&reply.code&&!reply.error)
   const client=reply.client_id||previous?.clientId
@@ -127,7 +127,7 @@ function planPayload(raw){
   for(const key of ['model','instructions','reasoning','include','text','tool_choice','parallel_tool_calls','prompt_cache_key'])if(raw[key]!==undefined)result[key]=raw[key]
   if(raw.tools?.length){
     check(raw.tools.every(t=>['function','custom'].includes(t.type)))
-    result.tools=[{type:'namespace',name:'learnharness',description:'LearnHarness local learning tools',tools:raw.tools}]
+    result.tools=[{type:'namespace',name:'learnharness',description:'Harness Pocket local learning tools',tools:raw.tools}]
   }
   return result
 }

@@ -3,7 +3,7 @@ arch: amd64
 platform: linux
 version: ${APP_VERSION}
 maintainer: Harness Pocket contributors <kingdedede203@users.noreply.github.com>
-description: LearnHarness desktop tutor with private folder sync for iPad.
+description: Harness Pocket desktop tutor with private folder sync for iPad.
 homepage: https://github.com/kingdedede203/harness-pocket
 license: AGPL-3.0-only
 contents:

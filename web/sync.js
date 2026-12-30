@@ -263,7 +263,7 @@
     const next=JSON.stringify([selected,list.map(c=>[c.id,c.title,c.base]),pending.map(op=>[op.id,op.reason])])
     if(next===lastDraw)return
     lastDraw=next
-    nav.replaceChildren(el('strong','LearnHarness'))
+    nav.replaceChildren(el('strong','Harness Pocket'))
     for(const c of list){
       const n=pending.filter(op=>op.chatId===c.id).length
       nav.append(button((n?'• ':'')+c.title,()=>{selected=c.id;draw()},c.id===selected?'selected':''))

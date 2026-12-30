@@ -1,4 +1,4 @@
-name: Build LearnHarness
+name: Build Harness Pocket
 on:
   workflow_dispatch:
   push:
@@ -65,9 +65,9 @@ jobs:
       - if: runner.os == 'Linux'
         run: node tests/independent.mjs upstream LearnHarness-Host
       - if: runner.os == 'Linux'
-        run: tar czf LearnHarness-linux-x64.tar.gz LearnHarness-Host
+        run: tar czf HarnessPocket-linux-x64.tar.gz LearnHarness-Host
       - if: runner.os == 'Windows'
-        run: 7z a -tzip LearnHarness-windows-x64.zip LearnHarness-Host
+        run: 7z a -tzip HarnessPocket-windows-x64.zip LearnHarness-Host
       - name: Package Debian and RPM installers
         if: runner.os == 'Linux'
         run: |
@@ -76,10 +76,10 @@ jobs:
           tar xzf nfpm.tgz nfpm
           chmod 4755 LearnHarness-Host/desktop/chrome-sandbox
           for format in deb rpm; do
-            ./nfpm package --config host/installers/nfpm.yaml --packager "$format" --target "LearnHarness-linux-x64.$format"
+            ./nfpm package --config host/installers/nfpm.yaml --packager "$format" --target "HarnessPocket-linux-x64.$format"
           done
-          dpkg-deb --info LearnHarness-linux-x64.deb
-          dpkg-deb --extract LearnHarness-linux-x64.deb "$RUNNER_TEMP/check"
+          dpkg-deb --info HarnessPocket-linux-x64.deb
+          dpkg-deb --extract HarnessPocket-linux-x64.deb "$RUNNER_TEMP/check"
           test -x "$RUNNER_TEMP/check/opt/learnharness-companion/Start"
           test -x "$RUNNER_TEMP/check/opt/learnharness-companion/desktop/electron"
       - name: Build and smoke-test the per-user Windows installer
@@ -91,7 +91,7 @@ jobs:
           & $compiler /Qp host/installers/windows.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $dest = Join-Path $env:RUNNER_TEMP 'TestInstall'
-          $setup = Start-Process .\LearnHarness-windows-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dest`"" -Wait -PassThru
+          $setup = Start-Process .\HarnessPocket-windows-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dest`"" -Wait -PassThru
           if ($setup.ExitCode) { exit $setup.ExitCode }
           foreach ($file in 'desktop/electron.exe','desktop/resources/app/desktop.cjs','runtime/server.js','node.exe') {
             if (!(Test-Path (Join-Path $dest $file))) { throw "Missing $file" }
@@ -100,7 +100,7 @@ jobs:
         with:
           compression-level: 0
           name: ${{ matrix.name }}
-          path: LearnHarness-${{ matrix.name }}.*
+          path: HarnessPocket-${{ matrix.name }}.*
           if-no-files-found: error
   ipad:
     runs-on: macos-15
@@ -119,11 +119,11 @@ jobs:
           cp -R DerivedData/Build/Products/Release-iphoneos/LearnHarness.app Payload/
           test -s Payload/LearnHarness.app/Offline/app.js
           test -s Payload/LearnHarness.app/Offline/subscriptions.js
-          ditto -c -k --keepParent Payload LearnHarness-unsigned.ipa
+          ditto -c -k --keepParent Payload HarnessPocket-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: ipad
-          path: ios/LearnHarness-unsigned.ipa
+          path: ios/HarnessPocket-unsigned.ipa
           if-no-files-found: error
   publish:
     needs: [host, ipad]
@@ -141,8 +141,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd files
-          for asset in LearnHarness-linux-x64.{deb,rpm,tar.gz} LearnHarness-windows-x64.{exe,zip} LearnHarness-unsigned.ipa; do
+          for asset in HarnessPocket-linux-x64.{deb,rpm,tar.gz} HarnessPocket-windows-x64.{exe,zip} HarnessPocket-unsigned.ipa; do
             test -s "$asset"
           done
-          sha256sum LearnHarness-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --notes "Install LearnHarness Companion with the Windows EXE, Debian DEB or RPM. Portable archives are also included. Use Sync → Choose folder to connect a private conversation folder. The unsigned iPad IPA requires signing before installation." LearnHarness-* SHA256SUMS
+          sha256sum HarnessPocket-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Harness Pocket ${GITHUB_REF_NAME#companion-}" --notes "Install Harness Pocket with the Windows EXE, Debian DEB or RPM. Portable archives are also included. Use Sync → Choose folder to connect a private conversation folder. The unsigned iPad IPA requires signing before installation. Source and build instructions are available in the source archive below and at https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/GUIDE.md." HarnessPocket-* SHA256SUMS

@@ -14,7 +14,7 @@ for(const name of ['data','auth.json','.env','.env.local','device.json','receipt
 const target=resolve(process.argv[3]||'LearnHarness-Host')
 if(existsSync(target))throw Error('Destination already exists')
 mkdirSync(target)
-for(const name of ['host','web','sync','mobile','ios','tests','README.md','COMPATIBILITY.md','SYNC-VERIFICATION.md','IPAD-TESTING.md','LICENSE','.github','.gitignore'])cpSync(join(root,name),join(target,name),{recursive:true})
+for(const name of ['brand','NOTICE.md','GUIDE.md','host','web','sync','mobile','ios','tests','README.md','COMPATIBILITY.md','SYNC-VERIFICATION.md','IPAD-TESTING.md','LICENSE','.github','.gitignore'])cpSync(join(root,name),join(target,name),{recursive:true})
 // Next generates relative links to its traced runtime packages. Node's
 // default copy turns them into absolute links to the build machine.
 cpSync(runtime,join(target,'runtime'),{recursive:true,...(process.platform==='win32'?{dereference:true}:{verbatimSymlinks:true})})

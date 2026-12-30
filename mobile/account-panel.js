@@ -56,7 +56,7 @@ export function setPanel(configure){
     $('planChoices').hidden=true
     select.replaceChildren()
     for(const slot of ['planCheap','planVision'])$(slot).replaceChildren(new Option('Use the Strong model',''))
-    label.textContent=op==='login'?'Finish signing in, then return to LearnHarness.':'Checking connection…'
+    label.textContent=op==='login'?'Finish signing in, then return to Harness Pocket.':'Checking connection…'
     $('save').disabled=true
     $('login').disabled=true
     $('refresh').disabled=true

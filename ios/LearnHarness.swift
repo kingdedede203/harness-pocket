@@ -207,7 +207,7 @@ struct LocalTutor: UIViewRepresentable {
             context.coordinator.index=index
             view.loadFileURL(index,allowingReadAccessTo:index.deletingLastPathComponent())
         } else {
-            view.loadHTMLString("<h2>LearnHarness could not find its offline files. Install a complete build.</h2>",baseURL:nil)
+            view.loadHTMLString("<h2>Harness Pocket could not find its offline files. Install a complete build.</h2>",baseURL:nil)
         }
         let container=UIView()
         // Only UIKit adjusts the height for a docked keyboard. The entire
@@ -289,7 +289,7 @@ struct LocalTutor: UIViewRepresentable {
         }
         func webView(_ webView:WKWebView,runJavaScriptConfirmPanelWithMessage text:String,initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping(Bool)->Void) {
             guard let vc=webView.window?.rootViewController,vc.presentedViewController==nil else {completionHandler(false);return}
-            let dialog=UIAlertController(title:"LearnHarness",message:text,preferredStyle:.alert)
+            let dialog=UIAlertController(title:"Harness Pocket",message:text,preferredStyle:.alert)
             dialog.addAction(UIAlertAction(title:"Cancel",style:.cancel){_ in completionHandler(false)})
             dialog.addAction(UIAlertAction(title:"Continue",style:.default){_ in completionHandler(true)})
             vc.present(dialog,animated:true)
@@ -333,7 +333,7 @@ struct LocalTutor: UIViewRepresentable {
             case "export":
                 guard selection == nil,let vc=view?.window?.rootViewController,vc.presentedViewController==nil,
                       let value=b["value"] else {replyHandler(nil,"Files unavailable.");return}
-                let file=FileManager.default.temporaryDirectory.appending(path:"LearnHarness.md")
+                let file=FileManager.default.temporaryDirectory.appending(path:"Harness Pocket.md")
                 do {
                     try Data(value.utf8).write(to:file,options:[.atomic,.completeFileProtection])
                     temporaryExport=file

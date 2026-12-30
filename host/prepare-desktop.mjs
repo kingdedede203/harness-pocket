@@ -1,5 +1,5 @@
 // Apply the companion's presentation patch in a disposable build checkout.
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync,copyFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
 
@@ -100,3 +100,8 @@ find=replace(find,'\t\t\tsetOpen(true);','\t\t\tonOpenHistory?.();\n\t\t\tsetOpe
 find=replace(find,'}, [open, controller, scopeRef]);','}, [open, controller, scopeRef, onOpenHistory]);')
 writeFileSync(findPath,find)
 writeFileSync(chatPath,chat)
+
+const layout=join(folder,'app/layout.tsx')
+writeFileSync(layout,replace(readFileSync(layout,'utf8'),'title: "Learning Harness"','title: "Harness Pocket"'))
+copyFileSync(new URL('../brand/mark.tsx',import.meta.url),join(folder,'components/lh-mark.tsx'))
+copyFileSync(new URL('../brand/icon.svg',import.meta.url),join(folder,'app/icon.svg'))

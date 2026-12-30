@@ -46,7 +46,7 @@ export function turnQueue(path, call) {
     try {
       const check = await call('/api/chats/'+chatId)
       if (check.status === 404) return refusal(404, 'Session deleted. Your reply is still on this device.', 'review')
-      if (!check.ok) return refusal(503, 'Waiting for LearnHarness.', 'wait')
+      if (!check.ok) return refusal(503, 'Waiting for Harness Pocket.', 'wait')
       const chat = await check.json()
       if (chat.turnInFlight || chat.compacting) return busy()
       // A sequence of replies composed offline can advance through its own
@@ -74,7 +74,7 @@ export function turnQueue(path, call) {
           }
           return accepted
         }
-        const body = await response.json().catch(() => ({error:'LearnHarness refused the turn.'}))
+        const body = await response.json().catch(() => ({error:'Harness Pocket refused the turn.'}))
         if (response.status === 500 || response.status === 502 || response.status === 504) return uncertain()
         release.run(id)
         const wait = response.status === 409 && !body.code && /already running/i.test(body.error)
