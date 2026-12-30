@@ -23,7 +23,7 @@ function catalog(){
 }
 async function handle(url,options={}){
  const path=url.split('?')[0],method=options.method||'GET',body=typeof options.body==='string'?JSON.parse(options.body):{}
- const [,,resource,id,action,part]=path.split('/')
+ const [,,resource,id,action,part,operation]=path.split('/')
  switch(resource){
  case 'activity':return json({jobs:[],runs:[],graphRevision:graph().nodes.length,extractions:extractionRuns()})
  case 'plugins':return json(await pluginAPI(id,action,action==='documents'?options.body:body,method))
@@ -97,7 +97,23 @@ async function handle(url,options={}){
      return new Response('data: {"type":"turn-settled"}\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}})
    }
    if(action==='abort'||action==='stop'){state.busy.get(id)?.controller.abort();return json({ok:true})}
-   if(action==='side-chats')return method==='GET'?json({threads:c.sideChats||[],answering:{}}):side(c,body)
+   if(action==='side-chats'){
+     const active=state.busy.get(id)
+     if(!part){
+       const answering=active?.sideId?{[active.sideId]:''}:{}
+       return method==='GET'?json({threads:c.sideChats||[],answering}):side(c,body)
+     }
+     const thread=c.sideChats?.find(t=>t.id===part)
+     if(!thread)return json({error:'Unknown side conversation'},404)
+     if(method==='POST'&&operation==='stop'){
+       if(active?.sideId===part)active.controller.abort()
+       return json({ok:true})
+     }
+     if(method!=='GET'||operation)return json({error:'Unsupported side conversation action'},405)
+     // A reattached panel consumes the same terminal event as a new answer.
+     if(active?.sideId===part)await active.task
+     return new Response(JSON.stringify({type:'done',thread})+'\n',{headers:{'content-type':'application/x-ndjson'}})
+   }
    if(action==='dismiss'){c.messages.push(...dismissAppends(c,body.input));await save(c);notify('record-changed',id);return json({ok:true})}
    if(action==='settings')return json({settings:method==='PUT'?await select(body,id):choice(id)})
    if(action==='images'&&c.imageSnapshots?.[part]){

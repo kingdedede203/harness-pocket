@@ -231,14 +231,17 @@ export function start(id){
 export async function side(chat,body){
   if(state.busy.has(chat.id))throw Error('Wait for the current answer to finish.')
   const controller=new AbortController()
-  state.busy.set(chat.id,{controller})
-  try{
   const threads=chat.sideChats??=[]
   let thread=threads.find(t=>t.id===body.threadId||t.anchor.messageId===body.anchor?.messageId)
   if(!thread){
+    if(!body.anchor?.messageId)throw Error('Unknown side conversation')
     thread={id:'side_'+body.anchor.messageId,anchor:body.anchor,open:true,createdAt:now(),messages:[]}
     threads.push(thread)
   }
+  let finish
+  const task=new Promise(resolve=>{finish=resolve})
+  state.busy.set(chat.id,{controller,sideId:thread.id,task})
+  try{
   if(!body.retry)thread.messages.push({id:uid(),role:'user',text:body.text,quotes:body.quotes,quoteCitations:body.quoteCitations,at:now()})
   await save(chat)
   const context=chat.messages.filter(m=>m.role==='assistant').flatMap(m=>parts(m).filter(b=>b.type==='text').map(b=>b.text)).join('\n')
@@ -246,5 +249,5 @@ export async function side(chat,body){
   thread.messages.push({id:uid(),role:'assistant',text:answer.content[0].text,model:answer.provider+':'+answer.model,at:now(),requestId:body.requestId})
   await save(chat);notify('side-chats-changed',chat.id)
   return new Response(JSON.stringify({type:'done',thread})+'\n')
-  }finally{state.busy.delete(chat.id);notify('side-chats-changed',chat.id)}
+  }finally{state.busy.delete(chat.id);finish();notify('side-chats-changed',chat.id)}
 }
