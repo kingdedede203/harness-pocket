@@ -17,7 +17,7 @@ mkdirSync(target)
 for(const name of ['host','web','sync','mobile','ios','tests','README.md','COMPATIBILITY.md','IPAD-TESTING.md','LICENSE','.github','.gitignore'])cpSync(join(root,name),join(target,name),{recursive:true})
 // Next generates relative links to its traced runtime packages. Node's
 // default copy turns them into absolute links to the build machine.
-cpSync(runtime,join(target,'runtime'),{recursive:true,verbatimSymlinks:true,dereference:process.platform==='win32'})
+cpSync(runtime,join(target,'runtime'),{recursive:true,...(process.platform==='win32'?{dereference:true}:{verbatimSymlinks:true})})
 for(const name of ['server.js','.next/required-server-files.json']){
   const file=join(target,'runtime',name)
   const original=readFileSync(file,'utf8')
