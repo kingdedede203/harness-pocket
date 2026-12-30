@@ -78,8 +78,9 @@ async function handle(url,options={}){
    const extra=inputAppends(c,input)
    c.messages.push(...extra)
    if(!hasUnresolvedQuestion(c.messages))state.pending[c.id]=navigator.onLine?'review':'offline'
-   await save(c)
-   if(navigator.onLine)start(c.id)
+   const starting=navigator.onLine&&!!state.pending[c.id]
+   await save(c,false,{deferSync:starting})
+   if(starting)start(c.id)
    badge();return json({ok:true})
  }
  case 'chats':{

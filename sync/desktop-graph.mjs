@@ -1,4 +1,4 @@
-import {publishDelivery} from './delivery.mjs'
+import {originalName,publishDelivery} from './delivery.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {graphDelta,graphFilename,graphPattern,graphRecords,mergeGraph,readGraphFrame} from './graph.mjs'
@@ -34,12 +34,12 @@ export function desktopGraph(folder,data,device,emit){
     let merged=before
     const accepted=[]
     for(const name of names){
-      const peer=graphPattern.exec(name)
+      const logical=originalName(name),peer=graphPattern.exec(logical)
       if(!peer||peer[1]===device)continue
       try{
         const target=path.join(folder,name),key=stamp(target)
         if(seen.get(name)===key)continue
-        merged=mergeGraph(merged,readGraphFrame(name,fs.readFileSync(target,'utf8')))
+        merged=mergeGraph(merged,readGraphFrame(logical,fs.readFileSync(target,'utf8')))
         accepted.push([name,key])
       }catch{failures.push(name)}
     }

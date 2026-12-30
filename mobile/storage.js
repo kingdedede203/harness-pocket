@@ -70,7 +70,7 @@ export function put(id){
   })
   return writes
 }
-export async function save(chat,remove=false){
+export async function save(chat,remove=false,{deferSync=false}={}){
   const id=chat.id
   if(remove){
     if(state.busy.has(id))throw Error('Wait for the current reply before deleting.')
@@ -85,7 +85,7 @@ export async function save(chat,remove=false){
   }
   await put(id)
   notify('chats-changed',id)
-  if(folder)void synchronize()
+  if(folder&&!deferSync&&!state.busy.has(id))void synchronize()
 }
 async function files(){
   if(native)return JSON.parse(await ask('list'))
@@ -128,6 +128,9 @@ export async function synchronize(selected){
     badge()
     let skipped=0,deferred=false
     if(!selected)for(const id of [...state.dirty]){
+      // Save each step locally but publish only a settled exchange. Two
+      // rapid replacements can land as separate conflicted files in Dropbox.
+      if(state.busy.has(id)){deferred=true;continue}
       const frame=state.frames[id]
       if(!frame)continue
       try{await send(filename(state.device,id),frame)}catch{skipped++;continue}

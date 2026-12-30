@@ -1,4 +1,4 @@
-import {publishDelivery} from './delivery.mjs'
+import {originalName,publishDelivery} from './delivery.mjs'
 // Loaded inside the standalone server, so the final compare and atomic
 // rename run on the same event loop as LearnHarness's single writer.
 import {desktopGraph} from './desktop-graph.mjs'
@@ -75,14 +75,14 @@ export function start(folder,data,interval=4500){
     }
     const names=fs.readdirSync(folder)
     for(const name of names){
-      const match=filePattern.exec(name)
+      const logical=originalName(name),match=filePattern.exec(logical)
       if(!match||match[1]===device)continue
       const id=match[2],p=path.join(folder,name)
       if(busy.has(id)||defer.get(id)>Date.now())continue
       try {
       const key=stamp(p)
       if(seen.get(name)===key)continue
-      const remote=parseFile(name,fs.readFileSync(p,'utf8'))
+      const remote=parseFile(logical,fs.readFileSync(p,'utf8'))
       const local=present(id)
       // A locally deleted chat or an incompatible session is never restored
       // or overwritten by background sync.

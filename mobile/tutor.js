@@ -3,7 +3,7 @@ import {account,isPlan,setPanel} from './account-panel.js'
 import {phaseAt3Lh,activeProblemOf,hasUnresolvedQuestion,newMessageId,newHandoffMessage,newPlanBlockMessage,toLlmMessages,PROBE_DONE_ACK_TEXT,CONCLUDE_ACK_TEXT,createTree} from '@/src/core'
 import {parseMermaidPlan} from '@/src/agent/tools/mermaid-plan.ts'
 import {uid} from '../sync/records.mjs'
-import {save,ask,native,storage,state,$,now,notify,badge} from './storage.js'
+import {save,synchronize,ask,native,storage,state,$,now,notify,badge} from './storage.js'
 const network=fetch.bind(window)
 const bases={openai:'https://api.openai.com/v1',anthropic:'https://api.anthropic.com/v1',google:'https://generativelanguage.googleapis.com/v1beta/openai',xai:'https://api.x.ai/v1'}
 let sessionKey=''
@@ -224,7 +224,7 @@ export function start(id){
     state.turnErrors[id]=state.error=name+' · '+(e.message||'Reply interrupted.')
     await save(state.chats[id])
   }).finally(()=>{
-    state.busy.delete(id);notify('turn-settled',id);badge()
+    state.busy.delete(id);notify('turn-settled',id);badge();void synchronize()
   })
   state.busy.set(id,{task,controller});notify('turn-started',id);badge()
 }
@@ -249,5 +249,5 @@ export async function side(chat,body){
   thread.messages.push({id:uid(),role:'assistant',text:answer.content[0].text,model:answer.provider+':'+answer.model,at:now(),requestId:body.requestId})
   await save(chat);notify('side-chats-changed',chat.id)
   return new Response(JSON.stringify({type:'done',thread})+'\n')
-  }finally{state.busy.delete(chat.id);finish();notify('side-chats-changed',chat.id)}
+  }finally{state.busy.delete(chat.id);finish();void synchronize();notify('side-chats-changed',chat.id)}
 }

@@ -10,6 +10,7 @@ A lesson is identified by its ID. Titles can repeat. Each profile remembers its 
 | Delete that ID separately on both devices | Both profiles suppress it. Dropbox files can remain. A fresh profile can import those files. |
 | Delete just one offline copy | Only its specific ID is hidden on that profile. Keep the same ID on both devices to continue a shared lesson. |
 | Delete a file directly in cloud storage | This carries no deletion instruction. A publisher can recreate the file. |
+| Finish a reply on iPad | Intermediate saves stay local while the reply runs. The completed turn or interrupted work is queued for transfer. The desktop also checks Dropbox filenames with the English “conflicted copy” suffix using the same ID and ancestry rules. |
 | Change only a side thread | The conversation revision changes. A peer that receives the descendant adopts the whole thread even when the main message count and lesson timestamp are unchanged. |
 | Edit both devices offline | A continuation containing both histories wins. Incompatible histories produce an offline copy with an ID based on the losing revision. Main and side work on divergent branches can appear in separate lessons. Concurrent title-only changes can resolve to one title. |
 | Return to an older cloud snapshot | A known ancestor cannot replace its descendant. A missing or unreadable folder can delay delivery indefinitely. |

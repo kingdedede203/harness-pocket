@@ -26,3 +26,9 @@ export function publishDelivery(folder,name,frame){
     if(hash.slice(0,32)===old.slice(4,36))fs.unlinkSync(file)
   }
 }
+
+// Dropbox can save two close writes as siblings. Keep the actual filename
+// for I/O and validate the original device and chat IDs against the payload.
+export function originalName(name){
+  return name.replace(/ \([^/\\]{0,180}conflicted copy[^/\\]{0,60}\)\.json$/i,'.json')
+}
