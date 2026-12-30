@@ -164,6 +164,36 @@ try{
  assert.equal(desktopCalls,1)
  assert.equal(calls,4)
  console.log('PASS: desktop read native plan and answered, iPad adopted the reply automatically')
+ // A side exchange must refresh the open lesson without another main turn.
+ const sidePath='/api/chats/'+id+'/side-chats'
+ const lesson=await (await api('/api/chats/'+id)).json()
+ const messageId=lesson.messages.findLast(m=>m.role==='assistant').id
+ const question=await api(sidePath,{
+   anchor:{messageId,partId:messageId+'-t0',blockIndex:0,blockText:'Orbit'},
+   text:'Why sideways?',requestId:'ask_desktop_fixture'
+ })
+ assert.equal(question.status,200,await question.text())
+ const desktopThreads=(await (await api(sidePath)).json()).threads
+ assert.equal(desktopThreads.length,1)
+ assert.equal(desktopThreads[0].messages.length,2)
+ await page.waitForSelector('[aria-label="Open side conversation"]',{timeout:26000})
+ await page.click('[aria-label="Open side conversation"]')
+ await waitFor('Why sideways?')
+ assert.deepEqual(JSON.parse(local.get(id)).frame.chat.sideChats,desktopThreads)
+ await page.type('[data-testid=side-thread-input]','And at a higher speed?')
+ await page.click('[aria-label="Send side question"]')
+ await waitFor('Local tutor answer 5')
+ let threads
+ for(let i=0;i<32;i++){
+   threads=(await (await api(sidePath)).json()).threads
+   if(threads[0]?.messages.length===4)break
+   await delay(500)
+ }
+ assert.deepEqual(threads,JSON.parse(local.get(id)).frame.chat.sideChats)
+ assert.equal(threads[0].messages.length,4)
+ assert.equal((await (await api('/api/chats/'+id)).json()).messages.length,lesson.messages.length)
+ console.log('PASS: side-only exchange refreshes an open iPad lesson and returns to PC once')
+ await page.keyboard.press('Escape')
  page.on('dialog',dialog=>dialog.accept())
  await page.click('#sidebar-device')
  await page.click('#export')
