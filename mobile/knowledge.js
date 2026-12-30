@@ -1,3 +1,5 @@
+import {coverageOf,coveredSet,messageViewLines} from '@/src/core/coverage.ts'
+import {failedOutputCallIds} from '@/src/core/native-messages.ts'
 import {graphRecords,mergeGraph} from '../sync/graph.mjs'
 import {readGraphSnapshot} from './graph-import.js'
 import {applyOrganizationAction,emptySourceOrganization,parseOrganizationAction,parseSourceOrganization,placeImportedSource,placementOf} from '@/src/core/source-organization'
@@ -6,7 +8,7 @@ import {graphSnapshot,mergeFindings} from '@/src/core/graph.ts'
 import {textFrom} from './files.jsx'
 import {uid} from '../sync/records.mjs'
 import {storage,state,now,$,notify,configureGraphSync,synchronize} from './storage.js'
-let data={nodes:[],chains:[],covered:[]}
+let data={nodes:[],chains:[],coverage:[]}
 let positions={}
 export async function saveGraphPositions(input){
   const next={...positions}
@@ -78,6 +80,19 @@ export async function prepareGraph(request){
   positions=await storage('graphpositions')||{}
   data=await storage('knowledge')||data
   data.organization=data.organization?parseSourceOrganization(data.organization):emptySourceOrganization()
+  // Only migrate explicit local extractions. A citation is not a coverage record.
+  if(data.covered?.length){
+    const ids=new Set(data.covered)
+    const rows=[]
+    for(const [chatId,foldedAt] of Object.entries(data.extractedAt||{})){
+      const chat=state.chats[chatId]
+      if(!chat)continue
+      for(const {message,fp,tokens} of coverageOf(chat.messages,[],chatId).slots){
+        if(tokens&&ids.has(message.id))rows.push({chatId,fp,tokens,foldedAt})
+      }
+    }
+    await saveKnowledge({...data,covered:[],coverage:[...(data.coverage||[]),...rows]})
+  }
   configureGraphSync({
     snapshot:()=>graphRecords(data),
     merge(incoming){
@@ -85,7 +100,7 @@ export async function prepareGraph(request){
         const current=graphRecords(data)
         const merged=mergeGraph(current,incoming)
         if(JSON.stringify(merged)===JSON.stringify(current))return
-        await saveKnowledge({...data,nodes:merged.nodes,chains:merged.chains,sources:merged.sources.map(source=>data.sources?.find(local=>local.id===source.id)||source)})
+        await saveKnowledge({...data,...merged,sources:merged.sources.map(source=>data.sources?.find(local=>local.id===source.id)||source)})
         notify('sources-changed')
         notify('activity-changed')
         window.dispatchEvent(new CustomEvent('lh:graph-revision'))
@@ -127,29 +142,15 @@ export async function prepareGraph(request){
 
 const activeExtractions=new Map(),failures=new Map()
 const graphEnabled=()=>resolveSettings(state.settings).graph.enabled
-function lessonProse(chat){
-  if(!chat||chat.kind==='practice')return []
-  return chat.messages.flatMap(message=>{
-    if(message.role!=='assistant')return []
-    const text=Array.isArray(message.content)?message.content.filter(block=>block.type==='text').map(block=>block.text).join('\n'):message.content
-    return typeof text==='string'&&text.trim()?[{id:message.id,text}]:[]
-  })
-}
-function coveredMessages(chatId){
-  const covered=new Set(data.covered)
-  for(const record of [...data.nodes,...data.chains]){
-    for(const point of record.provenance)if(point.chatId===chatId)covered.add(point.messageId)
-  }
-  return covered
-}
 export function extractionCoverage(id){
   const chat=state.chats[id]
   if(!chat||chat.kind==='practice'||!graphEnabled())return null
-  const prose=lessonProse(chat),covered=coveredMessages(id)
-  const outstanding=prose.filter(message=>!covered.has(message.id))
-  return {totalMessages:prose.length,coveredCount:prose.length-outstanding.length,
-    uncoveredCount:outstanding.length,uncoveredTokens:Math.ceil(outstanding.reduce((sum,item)=>sum+item.text.length,0)/4),
-    running:activeExtractions.has(id),lastFoldedAt:data.extractedAt?.[id]??null,lastError:failures.get(id)??null}
+  const entries=data.coverage||[]
+  const {slots,coveredCount,uncoveredCount,coveredTokens,uncoveredTokens}=coverageOf(chat.messages,entries,id)
+  let lastFoldedAt=null
+  for(const row of entries)if(row.chatId===id&&(!lastFoldedAt||row.foldedAt>lastFoldedAt))lastFoldedAt=row.foldedAt
+  return {totalMessages:slots.length,coveredCount,uncoveredCount,coveredTokens,uncoveredTokens,
+    running:activeExtractions.has(id),lastFoldedAt,lastError:failures.get(id)??null}
 }
 export const extractionRuns=()=>[...activeExtractions.values()].map(({job,...run})=>run)
 export function startExtraction(id,request){
@@ -157,7 +158,12 @@ export function startExtraction(id,request){
   if(!chat||chat.kind==='practice')throw Error('Open a teaching session to extract its ideas.')
   if(!graphEnabled())throw Error('The knowledge graph is disabled.')
   if(activeExtractions.has(id))return activeExtractions.get(id).job
-  const covered=coveredMessages(id),source=lessonProse(chat).filter(message=>!covered.has(message.id))
+  const {slots,uncovered}=coverageOf(chat.messages,data.coverage||[],id)
+  const failed=failedOutputCallIds(chat.messages)
+  const source=uncovered.map(index=>{
+    const {message,fp,tokens}=slots[index]
+    return {id:message.id,fp,tokens,text:messageViewLines(message,message.id,failed).join('\n')}
+  })
   if(!source.length)return
   if(!navigator.onLine)throw Error('Connect to the internet before extracting the lesson.')
   if(!state.cfg.model)throw Error('Choose a model for this device first.')
@@ -191,11 +197,11 @@ function extract(request,id,source,filePath){
 }
 async function apply(request,id,source,filePath){
       if(!filePath){
-        const covered=coveredMessages(id)
-        source=source.filter(message=>!covered.has(message.id))
+        const covered=coveredSet(data.coverage||[],id)
+        source=source.filter(message=>!covered.has(message.fp))
       }
       if(!source.length)return {nodes:0,chains:0}
-      const message=await request(TUTOR_DATA.extract,[{role:'user',content:source.map(p=>'TEACHER ['+p.id+'] '+p.text).join('\n\n')}],[tool])
+      const message=await request(TUTOR_DATA.extract,[{role:'user',content:source.map(p=>filePath?'TEACHER ['+p.id+'] '+p.text:p.text).join('\n\n')}],[tool])
       const f=message.content.find(c=>c.name==='submit_findings')?.arguments
       if(!Array.isArray(f?.propositions)||!Array.isArray(f.chains))throw Error('Model did not return a usable graph.')
       const ids=new Set(),links=[]
@@ -211,9 +217,10 @@ async function apply(request,id,source,filePath){
       if(filePath){
         (updated.sources??=[]).push({id,filePath,createdAt:now()})
         updated.organization=placeImportedSource(updated.organization,id,filePath,newFolder)
+      }else{
+        const foldedAt=now()
+        ;(updated.coverage??=[]).push(...source.map(({fp,tokens})=>({chatId:id,fp,tokens,foldedAt})))
       }
-      updated.covered.push(...source.map(m=>m.id))
-      if(!filePath)(updated.extractedAt??={})[id]=now()
       await saveKnowledge(updated)
       notify('sources-changed')
       notify('activity-changed')

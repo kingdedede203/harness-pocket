@@ -21,7 +21,7 @@ Open This device and choose your connected subscription. Select a model and effo
 
 ### Session folders on iPad
 
-Tap the folder icon beside session search to add a folder. The ellipsis beside a session or folder opens its actions, including Move to folder. You can rename folders and create subfolders. Removing a folder moves its contents up one level. Folder placement and the graph stay on the device.
+Tap the folder icon beside session search to add a folder. The ellipsis beside a session or folder opens its actions, including Move to folder. You can rename folders and create subfolders. Removing a folder moves its contents up one level. Folder placement stays on the device.
 
 ### Opening long desktop conversations
 
@@ -52,7 +52,7 @@ The native app keeps a provider key in device-only Keychain storage and uses pro
 
 Enable graph sync separately on both devices. On iPad, check **Sync knowledge graph** in **This device**. On the PC, use **Sync → Sync knowledge graph**. The choice is remembered.
 
-Both devices publish propositions, reasoning links, provenance IDs and imported source labels in `lhg1-*.json` files alongside conversation records. New entries merge after the folder provider delivers them. Repeated scans deduplicate matching IDs and chains. Graph removals stay local and shared copies can restore entries. Graph layout, credentials, extraction billing data and original source paths stay local. Use a private folder. No model request runs when graph data arrives.
+Both devices publish propositions, reasoning links, provenance IDs, extraction coverage (lesson ID, content fingerprint, token count and processing time) and imported source labels in `lhg1-*.json` files alongside conversation records. New entries merge after the folder provider delivers them. Repeated scans deduplicate matching IDs and chains. Graph removals stay local and shared copies can restore entries. Graph layout, credentials, extraction billing data and original source paths stay local. Use a private folder. No model request runs when graph data arrives.
 
 Use a **new, private folder** mirrored by a storage provider that supports both writable [iPad Files directories](https://developer.apple.com/documentation/uikit/providing-access-to-directories) and a normal desktop directory. For example, try an iCloud Drive folder with iCloud for Windows. For Linux choose a provider with a Linux sync client and a writable folder picker on iPad. Check that a small file travels both ways first. Some providers expose individual files only. Mark the directory available offline where possible.
 

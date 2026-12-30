@@ -49,3 +49,30 @@ test('only graph data and source labels cross the folder',()=>{
   assert.doesNotMatch(JSON.stringify(data),/secret|Users/)
   assert.throws(()=>readGraphFrame(graphFilename(first),JSON.stringify({version:1,device:second,...data})))
 })
+
+test('coverage without findings survives offline replay in both directions',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'lh-coverage-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const folder=path.join(root,'shared')
+  fs.mkdirSync(folder)
+  const row={chatId:'chat_a',fp:'1'.repeat(64),tokens:12,foldedAt:time}
+  const other={...row,fp:'2'.repeat(64)}
+  const newer={...row,foldedAt:'2026-02-02T00:00:00Z'}
+  const setup=(device,entry)=>{
+    const dir=path.join(root,device)
+    fs.mkdirSync(path.join(dir,'graph'),{recursive:true})
+    fs.writeFileSync(path.join(dir,'graph/coverage.jsonl'),JSON.stringify(entry)+'\n')
+    const tick=desktopGraph(folder,dir,device,()=>{})
+    return ()=>assert.deepEqual(tick(fs.readdirSync(folder)),[])
+  }
+  const a=setup(first,{...row,private:'hidden'}),b=setup(second,other)
+  a();b();a();b()
+  for(const dev of [first,second]){
+    const file=graphFilename(dev),raw=fs.readFileSync(path.join(folder,file),'utf8')
+    assert.doesNotMatch(raw,/hidden/)
+    assert.deepEqual(new Set(readGraphFrame(file,raw).coverage),new Set([row,other]))
+    assert.equal(fs.readFileSync(path.join(root,dev,'graph/coverage.jsonl'),'utf8').trim().split('\n').length,2)
+  }
+  assert.deepEqual(mergeGraph(empty,{...empty,coverage:[row,newer,row]}).coverage,[newer])
+  assert.throws(()=>graphRecords({...empty,coverage:[{...row,fp:'oops'}]}))
+})

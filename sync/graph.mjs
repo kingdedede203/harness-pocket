@@ -10,9 +10,22 @@ const points=rows=>{
     return {chatId,messageId}
   })
 }
-export function graphRecords({nodes,chains,sources=[]}){
+const coverageKey=row=>row.chatId+'/'+row.fp
+function ledger(rows){
+  if(!Array.isArray(rows))throw Error('Invalid graph coverage')
+  const latest=new Map()
+  for(const {chatId,fp,tokens,foldedAt} of rows){
+    if(typeof chatId!=='string'||!/^chat_[\w-]{1,120}$/.test(chatId)||typeof fp!=='string'||!/^[a-f0-9]{64}$/.test(fp)||
+       !Number.isSafeInteger(tokens)||tokens<0||!text(foldedAt)||!Number.isFinite(Date.parse(foldedAt)))throw Error('Invalid graph coverage')
+    const row={chatId,fp,tokens,foldedAt},key=coverageKey(row),old=latest.get(key)
+    if(!old||Date.parse(foldedAt)>Date.parse(old.foldedAt))latest.set(key,row)
+  }
+  return latest.size?{coverage:[...latest.values()]}:{}
+}
+export function graphRecords({nodes,chains,sources=[],coverage=[]}){
   if(!Array.isArray(nodes)||!Array.isArray(chains)||!Array.isArray(sources))throw Error('Invalid graph records')
   return {
+    ...ledger(coverage),
     nodes:nodes.map(({id,name,statement,aliases,createdAt,provenance})=>{
       if(![id,name,statement,createdAt].every(text)||!Array.isArray(aliases)||!aliases.every(a=>typeof a==='string'))throw Error('Invalid graph proposition')
       return {id,name,statement,aliases,createdAt,provenance:points(provenance)}
@@ -49,13 +62,13 @@ export function mergeGraph(local,remote){
     chains.set(key,old?{...old,provenance:union(old.provenance,row.provenance,pointKey)}:row)
   }
   for(const row of [...local.sources,...remote.sources])if(!sources.has(row.id))sources.set(row.id,row)
-  return {nodes:[...nodes.values()],chains:[...chains.values()],sources:[...sources.values()]}
+  return {...ledger([...(local.coverage||[]),...(remote.coverage||[])]),nodes:[...nodes.values()],chains:[...chains.values()],sources:[...sources.values()]}
 }
 export function graphDelta(before,after){
   const missing=(key,identity)=>{
-    const prior=new Map(before[key].map(row=>[identity(row),JSON.stringify(row)]))
-    return after[key].filter(row=>prior.get(identity(row))!==JSON.stringify(row))
+    const prior=new Map((before[key]||[]).map(row=>[identity(row),JSON.stringify(row)]))
+    return (after[key]||[]).filter(row=>prior.get(identity(row))!==JSON.stringify(row))
   }
   const id=row=>row.id
-  return {nodes:missing('nodes',id),chains:missing('chains',chainKey),sources:missing('sources',id)}
+  return {...ledger(missing('coverage',coverageKey)),nodes:missing('nodes',id),chains:missing('chains',chainKey),sources:missing('sources',id)}
 }

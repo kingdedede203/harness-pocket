@@ -21,7 +21,7 @@ async function syncGraph(names){
   }
   const frame=graphSync.snapshot()
   const encoded=JSON.stringify(frame),name=graphFilename(state.device)
-  if(frame.nodes.length&&(encoded!==graphSent||!names.includes(name))){
+  if((frame.nodes.length||frame.chains.length||frame.coverage?.length)&&(encoded!==graphSent||!names.includes(name))){
     try{await send(name,{version:1,device:state.device,...frame});graphSent=encoded}
     catch{skipped++}
   }
@@ -196,7 +196,7 @@ export async function restore(){
   $('syncGraph').checked=graphEnabled
   $('syncGraph').onchange=async()=>{
     const enabled=$('syncGraph').checked
-    if(enabled&&!confirm('Share graph concepts, links and source labels in your private sync folder?')){
+    if(enabled&&!confirm('Share graph concepts, links, extraction coverage and source labels in your private sync folder?')){
       $('syncGraph').checked=false;return
     }
     try{
