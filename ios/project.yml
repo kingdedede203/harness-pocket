@@ -15,8 +15,8 @@ settings:
     INFOPLIST_KEY_NSCameraUsageDescription: Attach a picture to a lesson.
     INFOPLIST_KEY_NSLocalNetworkUsageDescription: Connect to a model endpoint you select.
     PRODUCT_BUNDLE_IDENTIFIER: org.learnharness.personal.companion
-    MARKETING_VERSION: 0.1.11
-    CURRENT_PROJECT_VERSION: 12
+    MARKETING_VERSION: 0.1.12
+    CURRENT_PROJECT_VERSION: 13
 targets:
   LearnHarness:
     type: application

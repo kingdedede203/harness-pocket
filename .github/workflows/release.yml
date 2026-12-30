@@ -29,6 +29,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Select installer version
+        run: |
+          version=$(node -p "require('fs').readFileSync('ios/project.yml','utf8').match(/MARKETING_VERSION: ([0-9.]+)/)[1]")
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "companion-v$version" ]]; then
+            echo "The release tag must match the app version $version"
+            exit 1
+          fi
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
       - run: node tests/turns.test.mjs
       - run: node tests/replication.test.mjs
       - run: node tests/graph-sync.test.mjs
@@ -59,8 +67,37 @@ jobs:
         run: tar czf LearnHarness-linux-x64.tar.gz LearnHarness-Host
       - if: runner.os == 'Windows'
         run: 7z a -tzip LearnHarness-windows-x64.zip LearnHarness-Host
+      - name: Package Debian and RPM installers
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL --retry 3 https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz -o nfpm.tgz
+          echo '494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15  nfpm.tgz' | sha256sum -c -
+          tar xzf nfpm.tgz nfpm
+          chmod 4755 LearnHarness-Host/desktop/chrome-sandbox
+          for format in deb rpm; do
+            ./nfpm package --config host/installers/nfpm.yaml --packager "$format" --target "LearnHarness-linux-x64.$format"
+          done
+          dpkg-deb --info LearnHarness-linux-x64.deb
+          dpkg-deb --extract LearnHarness-linux-x64.deb "$RUNNER_TEMP/check"
+          test -x "$RUNNER_TEMP/check/opt/learnharness-companion/Start"
+          test -x "$RUNNER_TEMP/check/opt/learnharness-companion/desktop/electron"
+      - name: Build and smoke-test the per-user Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup --yes --no-progress }
+          & $compiler /Qp host/installers/windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $dest = Join-Path $env:RUNNER_TEMP 'TestInstall'
+          $setup = Start-Process .\LearnHarness-windows-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$dest`"" -Wait -PassThru
+          if ($setup.ExitCode) { exit $setup.ExitCode }
+          foreach ($file in 'desktop/electron.exe','desktop/resources/app/desktop.cjs','runtime/server.js','node.exe') {
+            if (!(Test-Path (Join-Path $dest $file))) { throw "Missing $file" }
+          }
       - uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           name: ${{ matrix.name }}
           path: LearnHarness-${{ matrix.name }}.*
           if-no-files-found: error
@@ -87,7 +124,7 @@ jobs:
           name: ipad
           path: ios/LearnHarness-unsigned.ipa
           if-no-files-found: error
-  draft:
+  publish:
     needs: [host, ipad]
     if: startsWith(github.ref, 'refs/tags/companion-v')
     runs-on: ubuntu-24.04
@@ -98,10 +135,13 @@ jobs:
         with:
           merge-multiple: true
           path: files
-      - name: Prepare release for manual review
+      - name: Publish the complete release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd files
+          for asset in LearnHarness-linux-x64.{deb,rpm,tar.gz} LearnHarness-windows-x64.{exe,zip} LearnHarness-unsigned.ipa; do
+            test -s "$asset"
+          done
           sha256sum LearnHarness-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$GITHUB_REF_NAME" --notes "Personal preview. Standalone iPad tutor with optional private folder sync. See the README. The unsigned IPA requires signing before installation." LearnHarness-* SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --notes "Install LearnHarness Companion with the Windows EXE, Debian DEB or RPM. Portable archives are also included. Use Sync → Choose folder to connect a private conversation folder. The unsigned iPad IPA requires signing before installation." LearnHarness-* SHA256SUMS

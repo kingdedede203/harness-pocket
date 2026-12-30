@@ -32,7 +32,7 @@ The desktop companion renders the most recent messages first. Use **Load older m
 This source package includes the compiled interface in `ios/Offline`. The native build needs no LearnHarness server, Node setup, cloud account or embedded API key.
 
 - **On Linux with the unsigned IPA** — Connect your unlocked iPad and use the [xtool installation steps](IPAD-TESTING.md#native-build-and-signing). No Swift or Xcode download is needed to sign a prebuilt IPA. Reinstall with the same Apple team and bundle identifier to preserve local data.
-- **From a built GitHub release** — Download `LearnHarness-unsigned.ipa` from a release you trust. It needs Apple-compatible signing and provisioning for your iPad before installation. An unsigned IPA cannot be installed by tapping the file. There is no published build from this workspace.
+- **From a built GitHub release** — Download `LearnHarness-unsigned.ipa` from a release you trust. It needs Apple-compatible signing and provisioning for your iPad before installation. An unsigned IPA cannot be installed by tapping the file.
 - **From the included GitHub workflow** — Place the contents of this folder at the root of your repository, including `.github`. Run **Actions → Build LearnHarness → Run workflow**. The iPad job runs on macOS and produces an artifact named **ipad**. Extract it and sign the IPA with your own provisioning setup. No Apple secrets are required to produce the unsigned artifact.
 - **From a Mac with Xcode** — Install [XcodeGen](https://github.com/yonaskolb/XcodeGen). Run `cd ios && xcodegen generate && open LearnHarness.xcodeproj`. Choose your signing team, set your own unique bundle identifier, select the connected iPad and run. Keep that identifier consistent for updates. [Apple's Personal Team profiles](https://developer.apple.com/help/account/basics/about-your-developer-account/) expire after seven days. Do not delete the installed app to renew a profile. Deleting it can remove unsynced data.
 
@@ -63,6 +63,8 @@ Use a **new, private folder** mirrored by a storage provider that supports both 
 Tap the device status button → **Choose folder**. Select the dedicated folder in Files and confirm access. You can do this before or after setting up the PC. Use **Sync now** to check, and **Disconnect** to stop future folder access. If Files revokes authorization, select the folder again. The iPad does not need a PC address or pairing code.
 
 ### PC
+
+Download the [latest release](https://github.com/kingdedede203/harness-pocket/releases/latest). Run the EXE on Windows, install the DEB on Debian or Ubuntu, or use the RPM on Fedora. Launch **LearnHarness Companion** from the applications menu. The ZIP and tar.gz are portable alternatives.
 
 Use the included companion PC build for ongoing work. It bundles the original production server, a dedicated Electron window and core plugins. The stock Electron installation has a different profile and will not pick up sync changes. Extract the archive fully. Keep its files together.
 
@@ -119,7 +121,7 @@ For plugin and account UI tests, run `node tests/ipad-smoke.mjs` with `LH_WEBKIT
 
 Before sharing a release, verify a physical iPad installation, Keychain persistence and forgetting, locked-device behavior, Files permission after a restart, actual cloud convergence, Pencil input, PDF import, rotation and paid provider tool calls with a small test budget. Test offline edits to both copies with a disposable lesson. Confirm a backup branch appears and subsequent retries add no further copies.
 
-A `companion-v*` tag starts the workflow and prepares a **draft** release after the jobs pass. Review artifacts and checksums before publication. The workflow builds Windows and Linux x64 packages plus an unsigned iPad IPA. It uses the precompiled iPad resources. Regenerate them after editing `mobile/` or `sync/records.mjs`.
+Manual runs produce artifacts for testing. Pushing a `companion-v*` tag matching the iPad marketing version publishes a GitHub release automatically once all three builds pass. The release includes desktop installers, portable archives, an unsigned IPA and SHA256SUMS. The workflow builds Windows and Linux x64 packages plus an unsigned iPad IPA. It uses the precompiled iPad resources. Regenerate them after editing `mobile/` or `sync/records.mjs`.
 
 ## Source and license
 
@@ -128,4 +130,4 @@ AGPL-3.0-only. See [LICENSE](LICENSE). LearnHarness, the interface and the icon 
 
 ## Publishing your fork
 
-This repository ships the companion source and bundled iPad web assets. The release workflow builds the desktop packages and an unsigned iPad IPA. Personal profiles, Dropbox folders, credentials and provisioning files belong outside this repository. Push the main branch to your GitHub remote. Push a tag such as `companion-v0.1.8` when you want GitHub Actions to prepare a draft release.
+This repository ships the companion source and bundled iPad web assets. The release workflow builds the desktop packages and an unsigned iPad IPA. Personal profiles, Dropbox folders, credentials and provisioning files belong outside this repository. Push the main branch to your GitHub remote. Push a tag such as `companion-v0.1.12` when you want GitHub Actions to publish a release.
