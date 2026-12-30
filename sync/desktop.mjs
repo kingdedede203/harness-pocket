@@ -23,7 +23,7 @@ export function start(folder,data,interval=4500){
   const busy=new Set(),seen=new Map(),defer=new Map()
   const bus=globalThis.__lhEventBus??=new Set()
   const emit=(type,chatId)=>{for(const cb of [...bus])cb({type,chatId})}
-  const syncGraph=process.env.LH_SYNC_GRAPH==='1'?desktopGraph(folder,data,device,emit):null
+  let syncGraph=process.env.LH_SYNC_GRAPH==='1'?desktopGraph(folder,data,device,emit):null
   function event({type,chatId,running}){
     if(!chatId)return
     if(type==='turn-started'||(type==='compaction-changed'&&running))busy.add(chatId)
@@ -56,7 +56,7 @@ export function start(folder,data,interval=4500){
   }
   const stamp=p=>{const s=fs.lstatSync(p);if(!s.isFile())throw Error('Expected regular file');return [s.mtimeMs,s.size,s.ino].join('/')}
   function tick(){
-    if(!fs.existsSync(folder))return
+    if(!folder||!fs.existsSync(folder))return
     const failures=[]
     for(const name of fs.readdirSync(dir)){
       if(!/^chat_[\w-]+\.json$/.test(name))continue
@@ -66,7 +66,7 @@ export function start(folder,data,interval=4500){
       const key=stamp(file(id))
       if(seen.get(name)===key)continue
       const x=present(id)
-      if(x?.changed)publish(x.frame)
+      if(x && (x.changed || !fs.existsSync(path.join(folder,filename(device,id)))))publish(x.frame)
       seen.set(name,key)
       } catch { failures.push(name) }
     }
@@ -93,15 +93,37 @@ export function start(folder,data,interval=4500){
       seen.set(name,key)
       } catch { failures.push(name) }
     }
-    if(syncGraph)try{failures.push(...syncGraph(names))}catch(error){console.warn('Graph sync paused:',error.message)}
+    if(syncGraph)try{failures.push(...syncGraph(names))}catch(error){failures.push('graph');console.warn('Graph sync paused:',error.message)}
     if(failures.length)console.warn('Sync will retry unreadable records:',failures.join(', '))
     return failures
   }
-  const run=()=>{try{tick()}catch(e){console.error('Conversation sync paused:',e.message)}}
+  function run(){
+    let status
+    try{
+      const failures=tick()
+      status=!folder?'Choose sync folder':!failures?'Folder unavailable':failures.length?'Sync needs attention':'Folder checked'
+    }catch(e){
+      status='Sync paused'
+      console.error('Conversation sync paused:',e.message)
+    }
+    if(process.connected)process.send({action:'status',status})
+  }
+  function configure(next,graph){
+    folder=next
+    seen.clear()
+    syncGraph=folder && graph?desktopGraph(folder,data,device,emit):null
+    run()
+  }
   const timer=setInterval(run,interval);timer.unref()
-  return {tick,stop(){clearInterval(timer);bus.delete(event)}}
+  return {tick,configure,run,stop(){clearInterval(timer);bus.delete(event)}}
 }
-if(process.env.LH_SYNC_DIR&&process.env.LH_DATA_DIR&&process.argv[1]?.endsWith('server.js')){
-  start(process.env.LH_SYNC_DIR,process.env.LH_DATA_DIR)
-  console.log('Conversation folder sync enabled')
+if((process.env.LH_SYNC_DIR||process.send)&&process.env.LH_DATA_DIR&&process.argv[1]?.endsWith('server.js')){
+  const worker=start(process.env.LH_SYNC_DIR,process.env.LH_DATA_DIR)
+  if(process.send){
+    process.on('disconnect',()=>process.exit())
+    process.on('message',message=>{
+      if(message.action==='configure')worker.configure(message.path,message.graph)
+      if(message.action==='check')worker.run()
+    })
+  }else console.log('Conversation folder sync enabled')
 }

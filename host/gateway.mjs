@@ -27,6 +27,8 @@ function same(a,b) {
 }
 
 export function gateway({port, remote, upstream, folder, token, identity}) {
+  if(!/^[a-zA-Z0-9_-]{1,150}$/.test(identity))throw Error('Invalid workspace identity')
+  const workspace='<meta name="lh-workspace" content="'+identity+'">'
   const origins = new Map([[local+':'+port,'http://'+local+':'+port],['localhost:'+port,'http://localhost:'+port]])
   if (remote) {
     const url = new URL(remote)
@@ -95,7 +97,7 @@ export function gateway({port, remote, upstream, folder, token, identity}) {
         const chunks=[]
         response.on('data',x=>chunks.push(x)).on('error',()=>res.destroy()).on('end',()=>{
           res.writeHead(response.statusCode,out)
-          res.end(Buffer.concat(chunks).toString().replace('<head>','<head>'+insert))
+          res.end(Buffer.concat(chunks).toString().replace('<head>','<head>'+workspace+insert))
         })
       })
       request.on('error',()=>{if(!res.headersSent)reply(502,{error:'Tutor unavailable'});else res.destroy()})

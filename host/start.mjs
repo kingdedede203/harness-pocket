@@ -3,7 +3,7 @@ import {spawn} from 'node:child_process'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {join,resolve} from 'node:path'
 import {homedir} from 'node:os'
-import {existsSync, readFileSync,writeFileSync,mkdirSync} from 'node:fs'
+import {existsSync, readFileSync,writeFileSync,mkdirSync,renameSync,statSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as delay} from 'node:timers/promises'
 import {createServer} from 'node:net'
@@ -29,7 +29,7 @@ const app=gateway({port,upstream,folder:profile,remote,identity,token})
 const prefFile=join(profile,'conversation-folder.json')
 const prefs=existsSync(prefFile)?JSON.parse(readFileSync(prefFile,'utf8')):{}
 let sync=prefs.path
-const graphSync=process.argv.includes('--sync-graph')||(!process.argv.includes('--no-sync-graph')&&prefs.graph===true)
+let graphSync=process.argv.includes('--sync-graph')||(!process.argv.includes('--no-sync-graph')&&prefs.graph===true)
 if(args[0]==='--sync'||args[0]==='--no-sync'){
   if(args[0]==='--sync'&&!args[1])throw Error('Supply a private folder path after --sync')
   sync=args[0]==='--sync'?resolve(args[1]):null
@@ -41,10 +41,29 @@ if(args[0]==='--sync'||args[0]==='--no-sync'||graphSync!==Boolean(prefs.graph)){
 if(sync&&graphSync)console.log('Knowledge graph sync enabled')
 if(sync)console.log('Private conversation folder:',resolve(sync))
 if(sync&&!existsSync(resolve(sync)))console.warn('Sync folder is unavailable. Local changes will wait.')
-const child=spawn(process.execPath,[...(sync?['--import',new URL('../sync/desktop.mjs',import.meta.url).href]:[]),'server.js'],{cwd,stdio:'inherit',env:{
+const child=spawn(process.execPath,[...(sync||process.send?['--import',new URL('../sync/desktop.mjs',import.meta.url).href]:[]),'server.js'],{cwd,windowsHide:true,stdio:process.send?['ignore','inherit','inherit','ipc']:'inherit',env:{
   ...process.env,LH_SYNC_GRAPH:graphSync?'1':'0',LH_SYNC_DIR:sync?resolve(sync):'',PORT:String(upstream),HOSTNAME:'127.0.0.1',NODE_ENV:'production',
   LH_DATA_DIR:join(profile,'data'),LH_AUTH_FILE:join(profile,'auth.json'),NEXT_TELEMETRY_DISABLED:'1'
 }})
+if(process.send){
+  process.on('disconnect',()=>{app.close();child.disconnect()})
+  const status=message=>{if(process.connected)process.send({action:'status',path:sync,graph:graphSync,status:message})}
+  child.on('message',message=>{if(message.action==='status')status(message.status)})
+  process.on('message',message=>{
+    if(message.action==='configure'){
+      try{
+        if(message.path && !statSync(message.path).isDirectory())throw Error()
+        const next={path:message.path,graph:message.graph===true}
+        const tmp=prefFile+'.'+randomUUID()
+        writeFileSync(tmp,JSON.stringify(next),{flag:'wx',mode:0o600})
+        renameSync(tmp,prefFile)
+        sync=next.path
+        graphSync=next.graph
+        child.send({action:'configure',...next})
+      }catch{status('Could not save folder. Check access.')}
+    }else if(message.action==='check')child.send(message)
+  })
+}
 process.on('exit',()=>child.kill())
 for(const sig of ['SIGINT','SIGTERM']) process.once(sig,()=>{app.close();child.kill()})
 child.on('exit',code=>process.exit(code??1))
@@ -57,6 +76,11 @@ for(let i=0;i<120;i++){
   await delay(500)
 }
 app.listen(port,'127.0.0.1',()=>{
+  if(process.send){
+    process.send({action:'ready',port,token})
+    child.send({action:'check'})
+    return
+  }
   console.log('\nLearnHarness on this PC   http://127.0.0.1:'+port)
   if(remote) console.log('Private iPad address      '+remote)
   console.log('Private pairing code      '+token+'\nProfile                   '+profile)

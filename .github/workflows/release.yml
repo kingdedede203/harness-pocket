@@ -44,6 +44,8 @@ jobs:
         working-directory: upstream
         run: |
           npm ci
+          unset ELECTRON_SKIP_BINARY_DOWNLOAD
+          node node_modules/electron/install.js
           npm run plugins:setup
           npm run build
           node scripts/build-server.mjs

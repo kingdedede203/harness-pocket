@@ -29,10 +29,16 @@ cpSync(process.execPath,join(target,win?'node.exe':'node'))
 const license=[join(dirname(process.execPath),'LICENSE'),join(dirname(process.execPath),'..','LICENSE')].find(p=>existsSync(p))
 if(!license)throw Error('Missing Node license')
 cpSync(license,join(target,'NODE-LICENSE.txt'))
+const desktop=join(target,'desktop')
+cpSync(join(folder,'node_modules/electron/dist'),desktop,{recursive:true})
+const app=join(desktop,'resources','app')
+mkdirSync(app,{recursive:true})
+writeFileSync(join(app,'package.json'),JSON.stringify({name:'learnharness',main:'desktop.cjs'}))
+cpSync(join(root,'host/desktop.cjs'),join(app,'desktop.cjs'))
 if(win){
-  writeFileSync(join(target,'Start.cmd'),'@echo off\r\ncd /d "%~dp0"\r\nnode.exe host\\start.mjs %*\r\npause\r\n')
+  writeFileSync(join(target,'Start.cmd'),'@echo off\r\ncd /d "%~dp0"\r\nstart "" "desktop\\electron.exe" %*\r\n')
 }else{
   const file=join(target,'Start')
-  writeFileSync(file,'#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./node host/start.mjs "$@"\n')
+  writeFileSync(file,'#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./desktop/electron "$@"\n')
   chmodSync(file,0o755)
 }

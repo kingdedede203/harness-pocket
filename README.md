@@ -50,7 +50,7 @@ The native app keeps a provider key in device-only Keychain storage and uses pro
 
 ## 3. Optional conversation and graph sync
 
-Enable graph sync separately on both devices. On iPad, check **Sync knowledge graph** in **This device**. On the PC, add `--sync-graph` when starting the companion. The preference is remembered. Start with `--no-sync-graph` to turn it off.
+Enable graph sync separately on both devices. On iPad, check **Sync knowledge graph** in **This device**. On the PC, use **Sync → Sync knowledge graph**. The choice is remembered.
 
 Both devices publish propositions, reasoning links, provenance IDs and imported source labels in `lhg1-*.json` files alongside conversation records. New entries merge after the folder provider delivers them. Repeated scans deduplicate matching IDs and chains. Graph removals stay local and shared copies can restore entries. Graph layout, credentials, extraction billing data and original source paths stay local. Use a private folder. No model request runs when graph data arrives.
 
@@ -64,7 +64,7 @@ Tap the device status button → **Choose folder**. Select the dedicated folder 
 
 ### PC
 
-Use the included companion PC build for ongoing work. It bundles the original production server, browser interface and core plugins. The stock Electron installation has a different profile and will not pick up sync changes. Extract the archive fully. Keep its files together.
+Use the included companion PC build for ongoing work. It bundles the original production server, a dedicated Electron window and core plugins. The stock Electron installation has a different profile and will not pick up sync changes. Extract the archive fully. Keep its files together.
 
 **Optional one-time import, before first launch.** Quit the old desktop app, back up its data, then run the command for your platform inside the extracted companion folder.
 
@@ -78,21 +78,13 @@ Use the included companion PC build for ongoing work. It bundles the original pr
 
 The importer copies chat records and top-level graph records to an unused destination and leaves the old profile alone. It skips credential files, settings, jobs and plugin data. Use a fresh profile if the destination is already populated. Never run two servers on the same profile.
 
-**Start with sync.** Substitute your actual mirrored directory. On Linux x64 use the extracted folder's launcher.
+**Open the app** with `./Start` on Linux or `Start.cmd` on Windows. The window connects to its own local tutor automatically. Close the previous companion server before starting it.
 
-```sh
-./Start --sync "/absolute/path/to/LearnHarness Conversations"
-```
+1. Select **Sync → Choose folder…** and choose the same private mirrored folder as the iPad. Confirm the folder and optionally enable **Sync knowledge graph**.
+2. Use **Sync → Sync now** to check the folder. **Folder checked** means the local scan finished. The cloud client handles delivery. **Disconnect folder** stops transfers and keeps existing files.
+3. The app remembers the folder. Its default workspace is `~/.learnharness-companion`. If an earlier launcher used a custom profile, set `LH_PROFILE` to that directory or put its absolute path on one line in `~/.learnharness-companion/desktop-profile.txt`. A different workspace has its own sessions, sign-ins and sync preferences.
 
-On Windows x64 use the Windows build produced by the workflow.
-
-```powershell
-.\Start.cmd --sync "C:\Users\you\Cloud\LearnHarness Conversations"
-```
-
-1. Open **http://127.0.0.1:4173** on the PC and paste the private pairing code from its terminal. Ignore the internal Next.js port. Keep the code private. Set up PC providers and model slots separately.
-2. Allow the desktop app and cloud client to catch up. Open the lesson in the sidebar and continue. Let your reply finish and reach the mirrored directory before closing the PC. Stop with Ctrl+C.
-3. Future launches can use **Start** without arguments. The sync folder is remembered. Use `--no-sync` to forget the path. Files already published will remain. The default local profile is `~/.learnharness-companion`. Set `LH_PROFILE` to change it, or `LH_SYNC_DIR` for a one-run folder override. Stop the server before backing up a profile.
+For the optional browser host, run `./node host/start.mjs --sync "/path/to/private/folder"` on Linux or `.\node.exe host\start.mjs --sync "C:\path\to\private\folder"` on Windows. Open the printed address and pair using the terminal code. Add `--sync-graph` for graph sync. Browser **Connected** describes access to the host. Each workspace retains its own queued replies. Use the same `LH_PROFILE` for the browser host and standalone app if using a custom profile.
 
 ### What the status means
 

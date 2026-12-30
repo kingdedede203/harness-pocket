@@ -34,7 +34,16 @@
   const rows=async()=> (await store('all','rows')).filter(x=>x?.profile===profile)
   async function readLocal(){
     const all=await rows()
-    sessions=new Map(all.filter(x=>x.kind==='chat').map(x=>[x.id,x]))
+    sessions=new Map()
+    for(const row of all.filter(x=>x.kind==='chat')){
+      if(!row.scoped){
+        // Migrate only the cached chats owned by the current workspace.
+        const key='chat-'+profile+'-'+row.id
+        if(!await store('get',key))await store('put',key,{...row,scoped:true})
+        await store('delete','chat-'+row.id)
+      }
+      if(row.scoped||!sessions.has(row.id))sessions.set(row.id,row)
+    }
     pending=all.filter(x=>x.kind==='turn').sort((a,b)=>a.time-b.time||a.order-b.order)
     update()
   }
@@ -44,7 +53,10 @@
     update()
   }
   const ready=(async()=>{
-    profile=(await store('get','identity'))?.id
+    const previous=(await store('get','identity'))?.id
+    const workspace=document.querySelector('meta[name="lh-workspace"]')?.content
+    profile=workspace||previous
+    if(workspace && workspace!==previous)await store('put','identity',{id:workspace})
     if(profile) await readLocal()
   })()
   const timeout=ms=>AbortSignal.timeout(ms)
@@ -70,15 +82,17 @@
     }catch{online=false}
     finally{update()}
   }
+  let folderStatus=''
+  window.learnHarnessDesktop?.onStatus(value=>{folderStatus=value;update()})
   function update(){
     const needs=pending.filter(x=>x.reason).length
     const note=problem||(needs?needs+' to review':pending.length?pending.length+' queued':online?'Connected':'Offline')
     if(badge){
-      badge.textContent=note
-      badge.toggleAttribute('data-wait',!online||!!pending.length||!!problem)
+      badge.textContent=folderStatus && note==='Connected' ? folderStatus : note
+      badge.toggleAttribute('data-wait',!online||!!pending.length||!!problem||!!folderStatus&&folderStatus!=='Folder checked')
       badge.title='Saved sessions and delivery queue'
     }
-    if(status)status.textContent=note
+    if(status)status.textContent=folderStatus ? note+' · '+folderStatus : note
   }
   function extract(chat){
     const lines=[]
@@ -98,7 +112,7 @@
         lines.push({mine:true,text:d.text||d.other||d.thinking||'Answer saved'})
       }else if(m.customType==='practice-thinking')lines.push({mine:true,text:m.details.text})
     }
-    return {id:chat.id,kind:'chat',profile,title:chat.title,updated:chat.updatedAt,base:revision(chat),lines}
+    return {id:chat.id,kind:'chat',scoped:true,profile,title:chat.title,updated:chat.updatedAt,base:revision(chat),lines}
   }
   // A second client can finish a turn before the next background refresh.
   // Observe the same canonical GET the upstream session actually displays.
@@ -111,7 +125,7 @@
     const chat=await r.json()
     if(chat.id!==id||!Array.isArray(chat.messages)||stamps.get(id)!==n)return
     const row={...extract(chat),stamp}
-    await store('put','chat-'+id,row)
+    await store('put','chat-'+profile+'-'+id,row)
     sessions.set(id,row)
     if(modal && selected===id)draw()
   }
@@ -129,7 +143,7 @@
       const ids=new Set(chats.map(c=>c.id))
       for(const id of sessions.keys())if(!ids.has(id)){
         stamps.delete(id)
-        await store('delete','chat-'+id)
+        await store('delete','chat-'+profile+'-'+id)
         sessions.delete(id)
       }
       chats.sort((a,b)=>Number(b.id===chatPath())-Number(a.id===chatPath()))
@@ -221,7 +235,7 @@
       response.clone().json().then(async chat=>{
         if(chat.id!==id || stamps.get(id)!==n || !Array.isArray(chat.messages))return
         const row=extract(chat)
-        await store('put','chat-'+id,row)
+        await store('put','chat-'+profile+'-'+id,row)
         sessions.set(id,row)
       }).catch(fail)
     }
@@ -285,7 +299,7 @@
     nav=el('nav')
     const main=el('main'), head=el('header'),foot=el('footer')
     status=el('small')
-    head.append(status,button('Sync now',scan),button(reader?'Open tutor':'Return to tutor',async()=>{
+    head.append(status,button('Sync now',()=>{window.learnHarnessDesktop?.syncNow();return scan()}),button(reader?'Open tutor':'Return to tutor',async()=>{
       await connect()
       if(!online && problem!=='Pair again' && reader)return
       if(reader || problem==='Pair again'){
@@ -294,6 +308,7 @@
         else location.assign(path)
       }else{modal.remove();modal=null;lastDraw=''}
     }))
+    if(window.learnHarnessDesktop)head.append(button('Choose sync folder…',()=>window.learnHarnessDesktop.chooseFolder()))
     transcript=el('article')
     field=el('textarea')
     field.placeholder='Write a reply for the tutor…'
@@ -315,7 +330,7 @@
     badge.id='lh-status'
     if(!reader)document.body.append(badge)
     else openLibrary(chatPath())
-    if(!native && 'serviceWorker' in navigator){
+    if(!native && !window.learnHarnessDesktop && 'serviceWorker' in navigator){
       navigator.serviceWorker.register(endpoint+'sw.js',{scope:'/'}).catch(()=>{problem='Offline launch unavailable';update()})
       navigator.storage?.persist?.().catch(()=>{})
     }

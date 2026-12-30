@@ -1,4 +1,4 @@
-const CACHE='lh-reader-1'
+const CACHE='lh-reader-2'
 const files=['offline.html','style.css','sync.js','icon.png','manifest.webmanifest'].map(x=>'/_lh/'+x)
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
