@@ -1,3 +1,4 @@
+import {publishDelivery} from './delivery.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {graphDelta,graphFilename,graphPattern,graphRecords,mergeGraph,readGraphFrame} from './graph.mjs'
@@ -61,6 +62,7 @@ export function desktopGraph(folder,data,device,emit){
     const encoded=JSON.stringify(merged),target=path.join(folder,graphFilename(device))
     if(encoded!==sent||!fs.existsSync(target)){
       save(target,{version:1,device,...merged})
+      publishDelivery(folder,graphFilename(device),{version:1,device,...merged})
       sent=encoded
     }
     return failures

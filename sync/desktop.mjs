@@ -1,3 +1,4 @@
+import {publishDelivery} from './delivery.mjs'
 // Loaded inside the standalone server, so the final compare and atomic
 // rename run on the same event loop as LearnHarness's single writer.
 import {desktopGraph} from './desktop-graph.mjs'
@@ -47,6 +48,7 @@ export function start(folder,data,interval=4500){
   function publish(frame){
     atomic(path.join(folder,filename(device,frame.chat.id)),frame)
     mark(frame)
+    publishDelivery(folder,filename(device,frame.chat.id),frame)
   }
   function install(frame,raw={}){
     const id=frame.chat.id
@@ -67,6 +69,7 @@ export function start(folder,data,interval=4500){
       if(seen.get(name)===key)continue
       const x=present(id)
       if(x && (x.changed || !fs.existsSync(path.join(folder,filename(device,id)))))publish(x.frame)
+      else if(x)publishDelivery(folder,filename(device,id),x.frame)
       seen.set(name,key)
       } catch { failures.push(name) }
     }

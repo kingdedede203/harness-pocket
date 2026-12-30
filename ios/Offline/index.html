@@ -27,9 +27,9 @@
 <p id="keynote"></p></section>
 <button class="primary" id="save">Save provider</button><button type="button" id="forget" style="margin-top:8px">Forget provider and key</button>
 <h3>Conversation sync</h3>
-<p>A folder check reads the files currently available on this iPad. Cloud delivery can take longer. Deleting a lesson removes it only from this device.</p>
+<p>A folder check reads the files currently available on this iPad. If a change is missing, refresh the shared folder in Files, then use Refresh from Files to select the latest LearnHarness JSON files. Deleting a lesson removes it only from this device.</p>
 <p id="syncinfo">Local only</p>
-<div class="actions"><button type="button" id="folder">Choose folder</button><button type="button" id="disconnect">Disconnect</button><button type="button" id="sync">Sync now</button></div>
+<div class="actions"><button type="button" id="folder">Choose folder</button><button type="button" id="disconnect">Disconnect</button><button type="button" id="sync">Sync now</button><button type="button" id="refreshFiles" hidden>Refresh from Files…</button><input id="syncFiles" type="file" accept=".json,application/json" multiple hidden></div>
 <p id="warning">Use a dedicated private folder. Conversation files include text and embedded images in readable form. Anyone with access can change your lessons.</p>
 <h3>Knowledge graph</h3><label class="graph-sync-option"><input type="checkbox" id="syncGraph"> Sync knowledge graph</label><p id="graphStatus">Extract concepts from the open lesson. The graph stays on this device.</p><button type="button" id="extract">Extract this lesson</button><button type="button" id="graphImport">Import desktop graph…</button><input hidden type="file" id="graphFile" accept=".json,application/json"><h3>Study tools</h3><div id="pluginToggles"></div><p id="pluginStatus" role="status"></p>
 <div class="actions"><button type="button" id="cards">Open flashcards</button><button type="button" id="plugins">Plugin settings</button></div>

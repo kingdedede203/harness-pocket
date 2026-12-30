@@ -182,6 +182,21 @@ assert.equal(ipad.state.frames[id].rev,newer.rev)
 cloud.set(pcFile,key(root))
 await ipad.synchronize()
 assert.equal(ipad.state.frames[id].rev,newer.rev)
+// The provider continues returning the original stable file. A new path
+// delivers later bytes, and the explicit Files picker works even if the
+// entire directory view remains frozen.
+const fresh=extend(newer,'main',2)
+const delivery='lhv-'+revision(12)+'-'+pcFile
+cloud.set(delivery,key(fresh))
+await ipad.synchronize()
+assert.equal(ipad.state.frames[id].rev,fresh.rev)
+cloud.delete(delivery)
+const recovered=extend(fresh,'side',3)
+const selected=new Map([[pcFile,{text:async()=>key(recovered)}]])
+await ipad.synchronize(selected)
+await ipad.synchronize()
+assert.equal(ipad.state.frames[id].rev,recovered.rev)
+assert.equal(Object.keys(ipad.state.chats).length,1)
 await ipad.save(ipad.state.chats[id],true)
 assert.equal(JSON.parse(disk.get(id)).removed,true)
 ipad=await boot(2)

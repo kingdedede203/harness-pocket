@@ -6,19 +6,21 @@ let db,folder,scanning=false,again=false
 let graphSync,graphEnabled=false,graphSent=''
 const graphSeen=new Map()
 export function configureGraphSync(hooks){graphSync=hooks}
-async function syncGraph(names){
+const stableName=name=>name.replace(/^lhv-[a-f0-9]{32}-/,'')
+async function syncGraph(names,selected){
   if(!graphEnabled||!graphSync)return 0
   let skipped=0
   for(const name of names){
-    const peer=graphPattern.exec(name)
+    const peer=graphPattern.exec(stableName(name))
     if(!peer||peer[1]===state.device)continue
     try{
-      const raw=await receive(name)
+      const raw=await receive(name,selected)
       if(graphSeen.get(name)===raw)continue
-      await graphSync.merge(readGraphFrame(name,raw))
+      await graphSync.merge(readGraphFrame(stableName(name),raw))
       graphSeen.set(name,raw)
     }catch{skipped++}
   }
+  if(selected)return skipped
   const frame=graphSync.snapshot()
   const encoded=JSON.stringify(frame),name=graphFilename(state.device)
   if((frame.nodes.length||frame.chains.length||frame.coverage?.length)&&(encoded!==graphSent||!names.includes(name))){
@@ -88,7 +90,7 @@ export async function save(chat,remove=false){
 async function files(){
   if(native)return JSON.parse(await ask('list'))
   const names=[]
-  for await(const name of folder.keys())if(filePattern.test(name)||graphPattern.test(name))names.push(name)
+  for await(const name of folder.keys())if(filePattern.test(stableName(name))||graphPattern.test(stableName(name)))names.push(name)
   return names
 }
 const seen=new Map()
@@ -97,7 +99,8 @@ async function send(name,frame){
   const f=await folder.getFileHandle(name,{create:true}),w=await f.createWritable()
   await w.write(JSON.stringify(frame));await w.close()
 }
-async function receive(name){
+async function receive(name,selected){
+  if(selected)return selected.get(name).text()
   if(native)return ask('download',{name})
   return (await (await folder.getFileHandle(name)).getFile()).text()
 }
@@ -111,29 +114,38 @@ export function badge(){
   $('syncinfo').textContent=folder?state.sync+detail:'Local only. Choose the same private folder on both devices.'
   $('notice').textContent=state.error
   $('disconnect').hidden=!folder
+  $('refreshFiles').hidden=!folder
 }
-export async function synchronize(){
+export async function synchronize(selected){
   if(!folder)return
-  if(scanning){again=true;return}
+  if(scanning){
+    if(selected)throw Error('Folder check in progress. Select the files again in a moment.')
+    again=true;return
+  }
   scanning=true
   try{
     state.sync='Checking folder…'
     badge()
     let skipped=0,deferred=false
-    for(const id of [...state.dirty]){
+    if(!selected)for(const id of [...state.dirty]){
       const frame=state.frames[id]
       if(!frame)continue
       try{await send(filename(state.device,id),frame)}catch{skipped++;continue}
       if(frame===state.frames[id]){state.dirty.delete(id);await put(id)}
     }
-    const names=await files()
+    const names=selected?[...selected.keys()]:await files()
+    // Read new paths first. A stale stable file cannot roll back its descendant.
+    names.sort((a,b)=>Number(b.startsWith('lhv-'))-Number(a.startsWith('lhv-')))
+    for(const cache of [seen,graphSeen])for(const name of cache.keys())if(!names.includes(name))cache.delete(name)
+    let received=0,peers=0
     for(const name of names){
-      const parts=filePattern.exec(name)
+      const parts=filePattern.exec(stableName(name))
       if(!parts||parts[1]===state.device||state.removed[parts[2]])continue
+      peers++
       const id=parts[2]
       if(state.busy.has(id)){deferred=true;continue}
       let remote
-      try{remote=parseFile(name,await receive(name))}catch{skipped++;continue}
+      try{remote=parseFile(stableName(name),await receive(name,selected))}catch{skipped++;continue}
       if(!remote||state.removed[id])continue
       if(state.busy.has(id)){deferred=true;continue}
       const signature=JSON.stringify([remote.rev,remote.parents,remote.forks])
@@ -155,6 +167,7 @@ export async function synchronize(){
       if(state.frames[id]!==local||state.busy.has(id)){deferred=true;continue}
       if(local!==head){
         if(local?.rev!==head.rev){delete state.pending[id];delete state.turnErrors[id]}
+        received++
         state.frames[id]=head
         state.chats[id]=structuredClone(head.chat)
         if(head!==remote){state.dirty.add(id);again=true}
@@ -163,9 +176,11 @@ export async function synchronize(){
       }
       seen.set(name,signature)
     }
-    skipped+=await syncGraph(names)
+    skipped+=await syncGraph(names,selected)
     if(skipped)state.sync=skipped+' files unavailable. Retrying automatically'
     else if(deferred||state.dirty.size)state.sync='Waiting to finish syncing'
+    else if(selected)state.sync='Selected files checked. '+received+' lesson updates.'
+    else if(!peers)state.sync='No other device lessons visible in Files'
     else state.sync='Folder checked'
   }catch(e){state.sync='Folder unavailable. Local changes kept. '+e.message}
   finally{scanning=false;badge();if(again){again=false;setTimeout(synchronize,300)}}
@@ -227,8 +242,23 @@ export async function restore(){
   }
   $('sync').onclick=async()=>{
     if(folder&&!native)await folder.requestPermission({mode:'readwrite'})
-    seen.clear()
+    seen.clear();graphSeen.clear()
     await synchronize()
+  }
+  $('refreshFiles').onclick=()=>$('syncFiles').click()
+  $('syncFiles').onchange=async event=>{
+    const selected=new Map(Array.from(event.target.files,file=>[file.name,file]))
+    event.target.value=''
+    if(!selected.size||!folder)return
+    try{
+      for(const name of selected.keys()){
+        const base=stableName(name)
+        if(!filePattern.test(base)&&!graphPattern.test(base))throw Error('Choose LearnHarness sync JSON files.')
+        if(graphPattern.test(base)&&!graphEnabled)throw Error('Enable graph sync to refresh graph records.')
+      }
+      if(!confirm('Read these files from your private sync folder? Imported changes may sync to your other devices.'))return
+      await synchronize(selected)
+    }catch(error){state.sync=error.message;badge()}
   }
   setInterval(()=>{if(!document.hidden)void synchronize()},12000)
 }

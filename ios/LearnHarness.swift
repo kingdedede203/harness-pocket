@@ -87,7 +87,7 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
 private enum Records {
     static let defaultsKey = "private-sync-folder"
-    static let pattern = #"^(lh1-[a-f0-9]{32}-chat_[A-Za-z0-9_-]{1,120}|lhg1-[a-f0-9]{32})\.json$"#
+    static let pattern = #"^(?:lhv-[a-f0-9]{32}-)?(lh1-[a-f0-9]{32}-chat_[A-Za-z0-9_-]{1,120}|lhg1-[a-f0-9]{32})\.json$"#
     static func access(_ b:[String:String]) throws -> String {
         let fm = FileManager.default
         let operation = b["action"] ?? ""
@@ -128,13 +128,14 @@ private enum Records {
         if operation == "list" {
             coordinator.coordinate(readingItemAt:dir,options:[],error:&problem){ url in
                 result=Result {
-                    let names=try fm.contentsOfDirectory(atPath:url.path).filter { $0.range(of:pattern,options:.regularExpression) != nil }
+                    let names=try fm.contentsOfDirectory(at:url,includingPropertiesForKeys:nil)
+                        .map(\.lastPathComponent).filter { $0.range(of:pattern,options:.regularExpression) != nil }
                     return String(decoding:try JSONEncoder().encode(names),as:UTF8.self)
                 }
             }
         } else {
             guard let name=b["name"],name.range(of:pattern,options:.regularExpression) != nil else { throw Failure("Invalid filename.") }
-            let file=dir.appending(path:name)
+            let file=dir.appending(path:name,directoryHint:.notDirectory)
             if operation == "publish" {
                 coordinator.coordinate(writingItemAt:file,options:.forReplacing,error:&problem){ url in
                     result=Result {
@@ -145,6 +146,8 @@ private enum Records {
             } else if operation == "download" {
                 coordinator.coordinate(readingItemAt:file,options:[],error:&problem){ url in
                     result=Result {
+                        var url=url
+                        url.removeAllCachedResourceValues()
                         let values=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey])
                         guard values.isRegularFile == true, values.isSymbolicLink != true else { throw Failure("Unsupported sync file.") }
                         return try String(contentsOf:url,encoding:.utf8)
