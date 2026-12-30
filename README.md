@@ -88,6 +88,12 @@ The importer copies chat records and top-level graph records to an unused destin
 
 For the optional browser host, run `./node host/start.mjs --sync "/path/to/private/folder"` on Linux or `.\node.exe host\start.mjs --sync "C:\path\to\private\folder"` on Windows. Open the printed address and pair using the terminal code. Add `--sync-graph` for graph sync. Browser **Connected** describes access to the host. Each workspace retains its own queued replies. Use the same `LH_PROFILE` for the browser host and standalone app if using a custom profile.
 
+### When Files shows a newer date than the lesson
+
+Check **Sync now** on both devices. In iPad device settings, check the open lesson's revision and side thread count. The iPad listens for folder changes while active and checks again periodically. The desktop writes a stable snapshot for earlier clients and a second copy under a fresh `lhv-…` name when the contents change. These are two delivery paths for the same lesson ID. The desktop retires its obsolete, unmodified delivery copies. Allow space for up to twice the desktop snapshot size.
+
+A file provider can cache even the list of filenames. If the lesson stays behind, refresh your private sync folder in Files. On the iPad use **Refresh from Files…** and select the latest LearnHarness JSON files from that folder. The picker uses the same validation, conflict rules and local deletion history as automatic sync. Enable graph sync first to read graph files. Keep the shared folder private.
+
 ### What the status means
 
 The iPad attempts to publish on local saves and checks the folder about every 12 seconds in the foreground. The PC checks about every 4.5 seconds when the companion is running. The storage provider controls cloud delivery. **Folder checked** confirms a local folder check. Older iPad builds call it **Synced**. It cannot confirm delivery to a sleeping PC. Open both apps in turn and verify the last message appears before continuing the same lesson. When disconnected, each keeps its own durable copy. Competing offline conversations can produce a second sidebar entry ending in **(offline copy)**. Deleting a synced lesson hides its ID on that profile. Other devices and the shared folder retain their copies. Fresh profiles can import them. See [deletion and conflict rules](SYNC-VERIFICATION.md).

@@ -160,6 +160,22 @@ private enum Records {
     }
 }
 
+// Keep the shared directory presented while the app is active. Polling a
+// non-presented folder can repeatedly return a file provider's old listing.
+private final class FolderObserver:NSObject,NSFilePresenter {
+    let presentedItemURL:URL?
+    let presentedItemOperationQueue=OperationQueue.main
+    let changed:()->Void
+    init(url:URL,changed:@escaping ()->Void){
+        presentedItemURL=url
+        self.changed=changed
+    }
+    func presentedItemDidChange(){changed()}
+    func presentedSubitemDidAppear(at url:URL){changed()}
+    func presentedSubitemDidChange(at url:URL){changed()}
+    func presentedSubitem(at oldURL:URL,didMoveTo newURL:URL){changed()}
+}
+
 struct LocalTutor: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
     func makeUIView(context: Context) -> UIView {
@@ -175,6 +191,7 @@ struct LocalTutor: UIViewRepresentable {
         view.uiDelegate=context.coordinator
         view.navigationDelegate=context.coordinator
         context.coordinator.view=view
+        context.coordinator.observeFolder()
         context.coordinator.accounts.view=view
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.automaticallyAdjustsScrollIndicatorInsets = false
@@ -210,6 +227,8 @@ struct LocalTutor: UIViewRepresentable {
     }
     func updateUIView(_ container: UIView,context:Context) {}
     static func dismantleUIView(_ container: UIView,coordinator:Bridge) {
+        coordinator.stopFolder()
+        NotificationCenter.default.removeObserver(coordinator)
         guard let view=coordinator.view else {return}
         view.configuration.userContentController.removeScriptMessageHandler(forName:"credentials",contentWorld:coordinator.accounts.world)
         view.configuration.userContentController.removeScriptMessageHandler(forName:"mobile",contentWorld:.page)
@@ -222,6 +241,42 @@ struct LocalTutor: UIViewRepresentable {
             accounts.webProcessEnded()
             guard let index else {return}
             webView.loadFileURL(index,allowingReadAccessTo:index.deletingLastPathComponent())
+        }
+        private var folderObserver:FolderObserver?
+        private var scheduledCheck:Task<Void,Never>?
+        func observeFolder(){
+            let center=NotificationCenter.default
+            center.addObserver(self,selector:#selector(startFolder),name:UIApplication.didBecomeActiveNotification,object:nil)
+            center.addObserver(self,selector:#selector(stopFolder),name:UIApplication.didEnterBackgroundNotification,object:nil)
+            startFolder()
+        }
+        @objc func stopFolder(){
+            scheduledCheck?.cancel()
+            guard let observer=folderObserver else {return}
+            NSFileCoordinator.removeFilePresenter(observer)
+            observer.presentedItemURL?.stopAccessingSecurityScopedResource()
+            folderObserver=nil
+        }
+        @objc func startFolder(){
+            guard folderObserver == nil, UIApplication.shared.applicationState == .active,
+                  let data=UserDefaults.standard.data(forKey:Records.defaultsKey) else {return}
+            var stale=false
+            guard let url=try? URL(resolvingBookmarkData:data,options:[],relativeTo:nil,bookmarkDataIsStale:&stale),
+                  url.startAccessingSecurityScopedResource() else {return}
+            let observer=FolderObserver(url:url){ [weak self] in
+                self?.scheduleCheck()
+            }
+            folderObserver=observer
+            NSFileCoordinator.addFilePresenter(observer)
+            scheduleCheck()
+        }
+        private func scheduleCheck(){
+            scheduledCheck?.cancel()
+            scheduledCheck=Task { [weak self] in
+                try? await Task.sleep(for:.milliseconds(450))
+                guard !Task.isCancelled, let self, self.folderObserver != nil else {return}
+                self.view?.evaluateJavaScript("window.dispatchEvent(new Event('lh:folder-change'))",completionHandler:nil)
+            }
         }
         var temporaryExport: URL?
         var selection:((Any?,String?)->Void)?
@@ -259,6 +314,7 @@ struct LocalTutor: UIViewRepresentable {
             do {
                 let data=try url.bookmarkData(options:.minimalBookmark)
                 UserDefaults.standard.set(data,forKey:Records.defaultsKey)
+                stopFolder();startFolder()
                 selection?(true,nil)
             } catch {selection?(nil,error.localizedDescription)}
         }
@@ -273,7 +329,7 @@ struct LocalTutor: UIViewRepresentable {
                 if status == errSecSuccess || status == errSecItemNotFound { replyHandler("",nil) }
                 else { replyHandler(nil,"Could not remove the saved key.") }
             case "connected":replyHandler(prefs.data(forKey:Records.defaultsKey) != nil,nil)
-            case "disconnect":prefs.removeObject(forKey:Records.defaultsKey);replyHandler("",nil)
+            case "disconnect":stopFolder();prefs.removeObject(forKey:Records.defaultsKey);replyHandler("",nil)
             case "export":
                 guard selection == nil,let vc=view?.window?.rootViewController,vc.presentedViewController==nil,
                       let value=b["value"] else {replyHandler(nil,"Files unavailable.");return}

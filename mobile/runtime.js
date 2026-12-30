@@ -165,6 +165,7 @@ export async function init(){
     await synchronize()
     if(navigator.onLine)for(const id in state.pending)if(state.pending[id]==='offline')start(id)
   }
+  addEventListener('lh:folder-change',()=>{if(!document.hidden)void synchronize()})
   addEventListener('online',recover)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recover()})
   if(!native&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error)

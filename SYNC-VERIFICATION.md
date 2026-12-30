@@ -13,6 +13,8 @@ A lesson is identified by its ID. Titles can repeat. Each profile remembers its 
 | Change only a side thread | The conversation revision changes. A peer that receives the descendant adopts the whole thread even when the main message count and lesson timestamp are unchanged. |
 | Edit both devices offline | A continuation containing both histories wins. Incompatible histories produce an offline copy with an ID based on the losing revision. Main and side work on divergent branches can appear in separate lessons. Concurrent title-only changes can resolve to one title. |
 | Return to an older cloud snapshot | A known ancestor cannot replace its descendant. A missing or unreadable folder can delay delivery indefinitely. |
+| Files returns old contents | A content-specific desktop delivery can advance the same ID. If even the directory listing is old, Refresh from Files accepts selected snapshots under the same merge rules. |
+| Extract with graph sync enabled | Both apps use the same tutor-prose fingerprint and token estimate. A completed extraction counts even with zero citations. A changed message becomes uncovered until its new content is processed. |
 | Remove a graph item | Graph sync is additive. An existing remote copy can bring it back. |
 | See Folder checked | The device checked the files available locally. This is not an acknowledgement from another device. Older iPad builds use the label Synced. |
 
